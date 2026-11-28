@@ -27,6 +27,7 @@ struct IslandView: View {
         VStack(spacing: 0) {
             TopBar(toggle: toggle, openPage: openPage)
                 .frame(width: state.expanded ? nil : collapsedW, height: state.barHeight)
+                .areaLabel("Main bar", "menubar.rectangle", alignment: .bottomTrailing, dy: state.expanded ? 7 : -2)
             if state.expanded {
                 PanelView()
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.35, anchor: .top)),
@@ -327,10 +328,10 @@ struct Card<Content: View>: View {
 }
 
 struct SettingsTab: View {
-    enum Page: String, CaseIterable { case general = "General", commands = "Commands", bar = "Bar", display = "Display on bar", spaces = "Spaces", dragging = "Dragging", mouse = "Mouse", hover = "Hover bar", panel = "Pages", utility = "Utility Bar", focus = "Focus Workflows", feedback = "Feedback & Pop-ups", colors = "Colors", look = "Display", rules = "Master Rules", updates = "Update Log" }
+    enum Page: String, CaseIterable { case general = "General", commands = "Commands", bar = "Bar", display = "Display on bar", spaces = "Spaces", dragging = "Dragging", mouse = "Mouse", hover = "Hover bar", panel = "Pages", pageBar = "Page bar", utility = "Utility Bar", focus = "Focus Workflows", feedback = "Feedback & Pop-ups", colors = "Colors", look = "Display", rules = "Master Rules", updates = "Update Log" }
     /// Top tabs, each with its own sub-tabs.
     static let groups: [(name: String, tabs: [Page])] = [
-        ("General", [.general, .commands, .rules, .updates]), ("Main Bar", [.bar, .display, .spaces, .mouse, .hover]), ("Pages", [.panel]), ("Dragging", [.dragging]), ("Utility Bar", [.utility]),
+        ("General", [.general, .commands, .rules, .updates]), ("Main Bar", [.bar, .display, .spaces, .mouse, .hover]), ("Pages", [.panel, .pageBar]), ("Dragging", [.dragging]), ("Utility Bar", [.utility]),
         ("Focus Workflows", [.focus]), ("Feedback & Pop-ups", [.feedback]), ("Colors & Display", [.colors, .look]),
     ]
     @AppStorage("settingsPage") var page = Page.general.rawValue
@@ -399,6 +400,7 @@ struct SettingsTab: View {
                     case .bar: bar
                     case .display: displayPage
                     case .panel: panelPage
+                    case .pageBar: pageBarPage
                     case .spaces: spacesPage
                     case .dragging: DraggingSettings()
                     case .mouse: mouse
@@ -414,7 +416,7 @@ struct SettingsTab: View {
                     }
                 }
             }
-            Text("Melcolm All-in-One Productivity · v2.60").font(.system(size: 10)).foregroundStyle(.tertiary)
+            Text("Melcolm All-in-One Productivity · v2.61").font(.system(size: 10)).foregroundStyle(.tertiary)
         }
         .font(.system(size: 12))
         .toggleStyle(.switch).controlSize(.small)
@@ -500,6 +502,41 @@ struct SettingsTab: View {
     func place(_ a: BarActivity, at j: Int) {
         var l = BarActivity.order.filter { $0 != a }
         l.insert(a, at: min(j, l.count)); barOrder = l.map(\.rawValue).joined(separator: ",")
+    }
+
+    @AppStorage("pageTabs") var pageTabs = PanelPage.defaultTabs
+    /// Settings ▸ Pages ▸ Page bar: everything that can sit in the row under the bar, each on or off. Home is fixed.
+    @ViewBuilder var pageBarPage: some View {
+        let on = Set(PanelPage.tabs(pageTabs))
+        HStack(spacing: 8) {
+            Image(systemName: "house.fill").font(.system(size: 12, weight: .bold)).frame(width: 26)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Home").font(.system(size: 12.5, weight: .semibold))
+                Text("Always first. Can't be turned off.").font(.system(size: 10.5)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(.secondary)
+        }.padding(.vertical, 4)
+        Divider().opacity(0.3)
+        ForEach(PanelPage.tabCandidates, id: \.self) { p in
+            HStack(spacing: 8) {
+                Image(systemName: p == .notifications ? "bell.fill" : p.icon).font(.system(size: 12, weight: .bold)).frame(width: 26)
+                    .foregroundStyle(LinearGradient(colors: p.tint, startPoint: .topLeading, endPoint: .bottomTrailing))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(p.tabTitle).font(.system(size: 12.5, weight: .semibold))
+                    Text(PanelPage.tabBlurb(p)).font(.system(size: 10.5)).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Toggle("", isOn: Binding(
+                    get: { on.contains(p) },
+                    set: { v in
+                        var s = Set(on); if v { s.insert(p) } else { s.remove(p) }
+                        pageTabs = PanelPage.tabCandidates.filter(s.contains).map(\.rawValue).joined(separator: ",")
+                    })).labelsHidden()
+            }.padding(.vertical, 3)
+        }
+        HStack { Spacer(); Button("Reset to default") { pageTabs = PanelPage.defaultTabs }.buttonStyle(.plain).font(.system(size: 11, weight: .semibold)).foregroundStyle(accent) }
+            .padding(.top, 6)
     }
 
     @ViewBuilder var panelPage: some View {

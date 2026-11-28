@@ -12,6 +12,35 @@ enum PanelPage: String, CaseIterable {
         for p in all where !l.contains(p) { l.append(p) }
         return l
     }
+    /// Pages that can sit in the page bar (Home is always there and fixed). Notifications first, then the rest in your order.
+    static var tabCandidates: [PanelPage] { [.notifications] + listed }
+    static let defaultTabs = "notifications,network,focus,nowPlaying"
+    /// The page bar's tabs, after Home: the ones switched on in Settings ▸ Pages ▸ Page bar.
+    static func tabs(_ raw: String) -> [PanelPage] {
+        let set = Set(raw.split(separator: ",").compactMap { PanelPage(rawValue: String($0)) })
+        return tabCandidates.filter(set.contains)
+    }
+    /// The short name a tab shows.
+    var tabTitle: String {
+        switch self { case .network: "Connections"; case .timer: "Clock"; case .awake: "Keep awake"; case .sound: "Sound"; default: title }
+    }
+    static func tabBlurb(_ p: PanelPage) -> String {
+        switch p {
+        case .notifications: "Alerts from your apps, in one list."
+        case .nowPlaying: "What's playing, with play, skip and seek."
+        case .sound: "Volume and microphone."
+        case .brightness: "Screen brightness."
+        case .network: "Wi-Fi and Bluetooth: what's connected and what's saved."
+        case .batteries: "Your Mac and connected devices."
+        case .awake: "Keep the Mac from sleeping."
+        case .dark: "Switch light and dark."
+        case .keyboard: "Block the keyboard for cleaning."
+        case .timer: "Timer and clock."
+        case .layouts: "Window layouts and views."
+        case .focus: "Start a focus workflow."
+        default: ""
+        }
+    }
     static let maxPinned = 3
     static func pinned(_ raw: String) -> [PanelPage] {
         let set = Set(raw.split(separator: ",").compactMap { PanelPage(rawValue: String($0)) })
@@ -61,24 +90,61 @@ extension PanelPage {
     }
 }
 
+/// A small name tag for an area of the bar ("Main bar", "Utility bar", "Pages", "Page"). It fades in when you rest the
+/// pointer on the area for a moment and fades out when you leave. Settings ▸ Display ▸ Area labels turns it off.
+struct AreaLabel: ViewModifier {
+    let text: String; let icon: String
+    var alignment: Alignment = .topTrailing
+    var dy: CGFloat = -8
+    @AppStorage("areaLabels") var on = true
+    final class Hover: ObservableObject { @Published var shown = false; var token = 0 }
+    @StateObject private var h = Hover()
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: alignment) {
+                if h.shown && on {
+                    Label(text, systemImage: icon).font(.system(size: 10, weight: .bold)).labelStyle(.titleAndIcon)
+                        .foregroundStyle(.white).padding(.horizontal, 8).frame(height: 18)
+                        .background(Capsule().fill(accent)).overlay(Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 0.8))
+                        .offset(x: -8, y: dy).allowsHitTesting(false)
+                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                }
+            }
+            .onHover { inside in
+                h.token += 1; let t = h.token
+                if inside { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { if t == h.token { withAnimation(.easeOut(duration: 0.15)) { h.shown = true } } } }
+                else { withAnimation(.easeOut(duration: 0.15)) { h.shown = false } }
+            }
+    }
+}
+extension View {
+    func areaLabel(_ text: String, _ icon: String, alignment: Alignment = .topTrailing, dy: CGFloat = -8) -> some View {
+        modifier(AreaLabel(text: text, icon: icon, alignment: alignment, dy: dy))
+    }
+}
+
 /// The panel that slides out of the island: a home grid, and one clean page per button.
 struct PanelView: View {
     @EnvironmentObject var state: IslandState
     @AppStorage("settingsPage") var settingsPage = "General"
     @ObservedObject var notes = NotificationsModel.shared
     @AppStorage("showSpaceHint") var showHint = true
+    @AppStorage("pageTabs") var pageTabsRaw = PanelPage.defaultTabs
 
     var body: some View {
+        let tabPages = PanelPage.tabs(pageTabsRaw)
+        let onTab = state.page == .home || tabPages.contains(state.page)
         VStack(spacing: 8) {
-        if state.page == .home || state.page == .notifications {
+        if onTab {
             if !state.byHover && showHint { spaceHint }
-            tabs
+            tabs.areaLabel("Pages", "square.grid.2x2.fill", dy: -4)
         }
         ZStack(alignment: .top) {
             if state.page == .home {
-                HomePage().transition(.opacity)
-            } else if state.page == .notifications {
-                ScrollView(showsIndicators: false) { NotificationsPage().frame(maxWidth: .infinity) }
+                HomePage().areaLabel("Page", "doc.text.fill", dy: -2).transition(.opacity)
+            } else if onTab {
+                ScrollView(showsIndicators: false) { Self.pageContent(state.page).frame(maxWidth: .infinity) }
+                    .areaLabel("Page", "doc.text.fill", dy: -2)
                     .transition(.opacity)
             } else {
                 VStack(spacing: 12) {
@@ -107,12 +173,16 @@ struct PanelView: View {
         .onDisappear { notes.stop() }
     }
 
-    /// Home | Notifications. More tabs can be added here later.
+    /// Home (fixed), then every tab switched on in Settings ▸ Pages ▸ Page bar.
     var tabs: some View {
-        HStack(spacing: 6) {
-            tab("Home", "house.fill", .home)
-            tab("Notifications", "bell.fill", .notifications, badge: notes.items.count)
-            Spacer(minLength: 0)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                tab("Home", "house.fill", .home)
+                ForEach(PanelPage.tabs(pageTabsRaw), id: \.self) { p in
+                    tab(p.tabTitle, p == .notifications ? "bell.fill" : p.icon, p, badge: p == .notifications ? notes.items.count : 0)
+                }
+                Spacer(minLength: 0)
+            }
         }
     }
     func tab(_ title: String, _ icon: String, _ page: PanelPage, badge: Int = 0) -> some View {
@@ -229,7 +299,7 @@ struct HomePage: View {
           .scrollIndicators(.visible)
             Hairline()
             HStack(spacing: 10) {
-                UtilityBar(items: PanelPage.utility(utilityRaw))
+                UtilityBar(items: PanelPage.utility(utilityRaw)).areaLabel("Utility bar", "slider.horizontal.3", dy: -12)
                 Button { state.page = .settings } label: {
                     Image(systemName: "gearshape.fill").font(.system(size: 12))
                         .frame(width: 28, height: 28).background(Circle().fill(.white.opacity(0.08)))

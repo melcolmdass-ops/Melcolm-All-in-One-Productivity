@@ -255,6 +255,7 @@ struct DisplayLookPage: View {
     @AppStorage("colRev") var rev = 0
     @AppStorage("boxStyle") var boxStyle = "soft"
     @AppStorage("showSpaceHint") var showHint = true
+    @AppStorage("areaLabels") var areaLabels = true
 
     var body: some View {
         let _ = rev
@@ -281,6 +282,16 @@ struct DisplayLookPage: View {
                     .opacity(showHint ? 1 : 0.35).saturation(showHint ? 1 : 0)
                     .animation(.easeOut(duration: 0.2), value: showHint)
                     .allowsHitTesting(false)
+            }.padding(.vertical, 6)
+            Divider().opacity(0.3)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Area labels").font(.system(size: 12.5, weight: .medium))
+                    Spacer()
+                    Toggle("", isOn: $areaLabels).labelsHidden()
+                }
+                Text("Rest the pointer on the main bar, the pages row, the page or the utility bar and a small tag names it.")
+                    .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }.padding(.vertical, 6)
         }
     }

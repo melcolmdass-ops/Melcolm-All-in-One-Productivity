@@ -24,6 +24,16 @@ enum UpdateLog {
 
     /// Newest first.
     static let all: [AppUpdate] = [
+        AppUpdate(version: "2.61", date: "November 28th, 2026", title: "A page bar you choose, and area labels",
+                  improvements: [
+                      "The row under the bar (Home, Notifications) is now a page bar. Home is fixed; Notifications, Connections (Wi-Fi and Bluetooth), Focus, Now Playing and every other page can be turned on or off as a tab in Settings > Pages > Page bar. It starts with Notifications, Connections, Focus and Now Playing.",
+                      "Resting the pointer on the main bar, the pages row, the page or the utility bar shows a small tag naming it. Turn the tags off in Settings > Colors & Display > Display > Area labels.",
+                  ],
+                  fixes: [],
+                  features: [
+                      "Settings > Pages > Page bar: every page that can be a tab, each with a tick, and a Reset to default button.",
+                  ],
+                  icons: ["square.grid.2x2.fill", "tag.fill"], tint: purple),
         AppUpdate(version: "2.60", date: "November 27th, 2026", title: "Faster Stage Manager drags, maximized windows, clearer Wi-Fi and Bluetooth",
                   improvements: [
                       "Wi-Fi now shows three groups: the network you're connected to (with a green dot and its signal), saved networks in range that are not connected (one click joins), other networks nearby, and saved networks that aren't in range. A line at the top sums it up, like \"1 connected · 3 saved nearby · 12 saved in all\".",

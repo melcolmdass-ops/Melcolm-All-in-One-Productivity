@@ -34,6 +34,7 @@ struct SettingsVisual: View {
         case .mouse: "Scrolling, hovering and clicking on the island."
         case .hover: "The strip that drops down when you rest on the island."
         case .panel: "Which pages are on Home, their order, and which show in Quick View."
+        case .pageBar: "Which pages show as tabs under the bar, next to Home. Tick each one on or off."
         case .focus: "Your focus workflows: steps that run in order, once, like a shortcut."
         case .feedback: "Pop-ups that show what just happened. Tick each one on or off."
         case .colors: "Pick the colours of the closed bar: outlines, boxes and highlights."
@@ -175,6 +176,12 @@ struct SettingsVisual: View {
                 HStack(spacing: 4) { tile(.cyan); tile(.green); tile(.purple) }
             }
             .overlay(alignment: .leading) { Image(systemName: "line.3.horizontal").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary).offset(x: -12) }
+        case .pageBar:
+            HStack(spacing: 3) {
+                Capsule().fill(accent.opacity(0.5)).frame(width: 26, height: 9)
+                Capsule().fill(.white.opacity(0.18)).frame(width: 30, height: 9)
+                Capsule().fill(.white.opacity(0.18)).frame(width: 24, height: 9)
+            }
         case .utility:
             VStack(spacing: 4) {
                 VStack(alignment: .leading, spacing: 3) {
