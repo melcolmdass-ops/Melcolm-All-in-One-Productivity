@@ -92,11 +92,11 @@ extension PanelPage {
 
 /// The four areas of the open panel, each with its own fixed tint so they read apart at a glance.
 enum Band {
-    static let main = Color(red: 0.045, green: 0.055, blue: 0.095)    // a hint of blue
-    static let pageBar = Color(red: 0.075, green: 0.055, blue: 0.10)  // a hint of purple
-    static let page = Color(red: 0.015, green: 0.015, blue: 0.02)     // near black
-    static let utility = Color(red: 0.04, green: 0.08, blue: 0.075)    // a hint of teal
-    static let mainText = Color(red: 0.52, green: 0.62, blue: 0.85), pageBarText = Color(red: 0.68, green: 0.58, blue: 0.85), utilityText = Color(red: 0.42, green: 0.78, blue: 0.70)
+    static let main = Color(white: 0.060)          // all shades of black, a half-step apart
+    static let pageBar = Color(white: 0.045)
+    static let page = Color(white: 0.020)
+    static let utility = Color(white: 0.070)
+    static let mainText = Color(white: 0.55), pageBarText = Color(white: 0.55), utilityText = Color(white: 0.55)
 }
 /// The one divider between areas.
 struct BandLine: View { var body: some View { Rectangle().fill(.white.opacity(0.10)).frame(height: 1) } }
