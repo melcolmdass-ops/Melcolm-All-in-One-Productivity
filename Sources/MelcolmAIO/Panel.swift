@@ -127,12 +127,13 @@ struct PanelView: View {
         VStack(spacing: 0) {
         if onTab {
             VStack(spacing: 5) {
-                if labelPageBar { BandCaption(text: "Page bar", icon: "square.grid.2x2.fill", color: Band.pageBarText).padding(.leading, 4) }
-                // The Space reminder is a narrow box on the same row as the tabs (only when you open the bar yourself).
-                HStack(spacing: 8) {
-                    if !state.byHover && showHint { SpaceHintBox(onChange: nil, compact: true).fixedSize() }
-                    tabs
+                // Row 1: the "Page bar" name, with the Space reminder filling the rest of the row (only when you open the bar yourself).
+                HStack(spacing: 10) {
+                    if labelPageBar { BandCaption(text: "Page bar", icon: "square.grid.2x2.fill", color: Band.pageBarText).fixedSize().padding(.leading, 4) }
+                    if !state.byHover && showHint { SpaceHintBox(onChange: nil, slim: true) } else { Spacer(minLength: 0) }
                 }
+                // Row 2: the page buttons.
+                tabs
             }
             .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 8).frame(maxWidth: .infinity).background(Band.pageBar)
             BandLine()
@@ -993,8 +994,8 @@ struct LowPowerRow: View {
 struct SpaceHintBox: View {
     /// Tapping "Change keys" (nil in the Settings picture).
     let onChange: (() -> Void)?
-    /// Narrow version for the page bar row: just the two keys and "Space".
-    var compact = false
+    /// Slimmer, for the row beside the "Page bar" caption.
+    var slim = false
 
     var body: some View {
         func key(_ t: String) -> some View {
@@ -1003,16 +1004,11 @@ struct SpaceHintBox: View {
         }
         return HStack(spacing: 6) {
             key("←"); key("→")
-            if compact {
-                // The whole sentence, on two short lines, so it fits beside the tabs.
-                Text("switch Space · wraps ·\nonly while the bar is open").font(.system(size: 9.5, weight: .medium)).foregroundStyle(.secondary)
-                    .lineLimit(2).multilineTextAlignment(.leading).fixedSize()
-            } else {
-                Text("switch Space · wraps · only while the bar is open").font(.system(size: 10.5, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
-            }
-            if !compact { Spacer(minLength: 0) }
+            Text("switch Space · wraps · only while the bar is open").font(.system(size: slim ? 10 : 10.5, weight: .medium)).foregroundStyle(.secondary)
+                .lineLimit(1).minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 10).frame(height: compact ? 34 : 34)
+        .padding(.horizontal, 10).frame(height: slim ? 28 : 34)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(accent.opacity(0.08))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(accent.opacity(0.55), lineWidth: 1)))
         .transition(.opacity)
