@@ -69,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static let peekHeight: CGFloat = 28
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        network.onChange = { [system] in system.refresh() }   // Wi-Fi / Bluetooth changes show on the bar at once
         let ds = UserDefaults.standard.double(forKey: "debugSeek")
         if ds > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 10) { self.playing.seek(ds) } }
         if UserDefaults.standard.bool(forKey: "debugToggle") {

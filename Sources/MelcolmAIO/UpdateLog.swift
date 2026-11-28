@@ -24,6 +24,23 @@ enum UpdateLog {
 
     /// Newest first.
     static let all: [AppUpdate] = [
+        AppUpdate(version: "2.60", date: "November 27th, 2026", title: "Faster Stage Manager drags, maximized windows, clearer Wi-Fi and Bluetooth",
+                  improvements: [
+                      "Wi-Fi now shows three groups: the network you're connected to (with a green dot and its signal), saved networks in range that are not connected (one click joins), other networks nearby, and saved networks that aren't in range. A line at the top sums it up, like \"1 connected · 3 saved nearby · 12 saved in all\".",
+                      "Bluetooth now splits Connected from Paired · not connected, shows when you last used each device, and sums it up at the top (\"2 connected · 6 paired, not connected\").",
+                      "Joining a saved Wi-Fi network is quicker: it joins the network already found instead of searching again, and the list shows straight away from the last search while a fresh one runs.",
+                      "Bluetooth connects try twice (a sleepy device often answers the second time), and the row says Connected the moment it is instead of after a fixed wait.",
+                      "Wi-Fi and Bluetooth changes (joining, dropping, a device turning on) show on the bar and the page at once.",
+                      "Control-drag from Stage Manager onto Right half, Split, Triple view or New Space is quicker: fixed waits were swapped for waiting only until the window is actually out.",
+                  ],
+                  fixes: [
+                      "Control-drag from Stage Manager right after bringing the strip back out (it was still sliding in) now picks up the window, and the snap circles show.",
+                      "If the app can't tell which window a Stage Manager thumbnail is, the snap circles still show and the window still snaps into the one you drop it on.",
+                      "Control-drag on a maximized window: the snap circles no longer vanish when another display has a full-screen app (that display was making every display count as full screen).",
+                      "Control-drag on a maximized window no longer fails when Stage Manager's see-through windows sit over it, and a slow app can't hold the press up for 2 seconds any more.",
+                  ],
+                  features: [],
+                  icons: ["rectangle.split.2x1", "wifi", "dot.radiowaves.left.and.right"], tint: blue),
         AppUpdate(version: "2.59", date: "November 20th, 2026", title: "Control-drag from Stage Manager keeps what's on the desktop",
                   improvements: [
                       "Dropping a Stage Manager window on Split, Triple or Quad view: windows already open on the desktop stay on their own side, and the new window takes the free spot.",
@@ -821,7 +838,7 @@ struct MasterRule: Identifiable {
         MasterRule(icon: "waveform", title: "If you can hear it, it shows as playing",
                    detail: "Whenever sound is playing, its card shows the Pause button, its time keeps moving, and the bar shows the music note and wave. This holds even when the player is on another display or Space and its page stops reporting. When nothing has been playing for a few seconds, nothing shows as playing."),
         MasterRule(icon: "circle.dashed", title: "Snap circles only on a desktop",
-                   detail: "Holding the drag key shows the dashed snap circles only on a desktop, where a window can actually be moved. Inside a full-screen app nothing appears. A window only snaps when you drop it inside a circle."),
+                   detail: "Holding the drag key shows the dashed snap circles only on a desktop, where a window can actually be moved. Inside a full-screen app nothing appears. A maximized window on the desktop is not full screen: the circles always show over it. A window only snaps when you drop it inside a circle."),
         MasterRule(icon: "play.circle.fill", title: "Each player controls only itself",
                    detail: "Play, Pause, Next, Back and the play bar on a Now Playing row only ever act on the exact thing that row shows. If the app can't reach that one directly, it does nothing rather than risk starting something else."),
         MasterRule(icon: "keyboard.badge.ellipsis", title: "Setting a hotkey pauses every other shortcut",

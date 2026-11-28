@@ -4,6 +4,7 @@ import ScreenCaptureKit
 
 @_silgen_name("CGSMoveWindow") private func CGSMoveWindow(_ cid: Int32, _ wid: UInt32, _ p: UnsafePointer<CGPoint>) -> Int32
 @_silgen_name("_CGSDefaultConnection") private func dragConn() -> Int32
+@_silgen_name("CGSCopyManagedDisplaySpaces") private func dragDisplaySpaces(_ conn: Int32) -> Unmanaged<CFArray>?
 
 /// Hold a modifier (Option by default) and drag any window from anywhere on it, not just its title bar.
 /// Drop it on the bar and it becomes its own full-screen Space on that display.
@@ -53,7 +54,7 @@ final class OptionDrag: ObservableObject {
                                               vis: CGRect(x: $0.visibleFrame.minX, y: h - $0.visibleFrame.maxY, width: $0.visibleFrame.width, height: $0.visibleFrame.height),
                                               uuid: SpacesModel.uuid(of: $0), id: Island.id(of: $0)) }
             let z = DragZone.all.map { (Prefs.d.string(forKey: "zone.\($0.rawValue)") ?? $0.defaultLayout) }
-            let fs = Self.fullScreenDisplays(c)
+            let fs = Self.liveFullScreens(mainUUID: scr.first?.uuid)
             lock.lock(); cached = c; mainH = h; slots = sl; screens = scr; zoneLayouts = z; zonesOn = Prefs.bool("dragZones"); fullScreens = fs; lock.unlock() }
         snap(); Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in snap() }
         let mask = (1 << CGEventType.mouseMoved.rawValue) | (1 << CGEventType.flagsChanged.rawValue) | (1 << CGEventType.leftMouseDown.rawValue) | (1 << CGEventType.leftMouseDragged.rawValue) | (1 << CGEventType.leftMouseUp.rawValue)
@@ -80,17 +81,24 @@ final class OptionDrag: ObservableObject {
         }
         switch type {
         case .flagsChanged, .mouseMoved:
+            if type == .flagsChanged, e.flags.contains(modifier), !badgeOn { refreshFullScreens() }
             showBadge(Prefs.bool("optionDrag") && e.flags.contains(modifier) && !inFullScreen(at: e.location), at: e.location)
             return Unmanaged.passUnretained(e)
         case .leftMouseDown:
-            stripWid = 0
+            stripWid = 0; stripNative = false
+            if e.flags.contains(modifier) { refreshFullScreens() }
             // A new press means any earlier drag is over: never let a missed mouse-up leave us "dragging".
             if active { active = false; win = nil; lastZone = nil; DispatchQueue.main.async { self.hideGhost(); self.showZone(nil) } }
             guard Date() > Self.passThroughUntil, Prefs.bool("optionDrag"), e.flags.contains(modifier), !inFullScreen(at: e.location) else { break }
             // Pressed on a Stage Manager thumbnail: Stage Manager carries the window out itself (we send it no fake events);
             // the snap circles show while it's carried, and the snap is applied the moment it's dropped (see mouse-up below).
             if markStrip(at: e.location) {
-                if stripWid == 0 { e.flags.remove(modifier); return Unmanaged.passUnretained(e) }
+                if stripWid == 0 {
+                    // Couldn't tell which window the thumbnail is: let Stage Manager carry it (without Control, so it isn't a
+                    // right-click), keep the snap circles up, and snap whatever it drops (see mouse-up).
+                    stripNative = true; lastZone = nil
+                    e.flags.remove(modifier); return Unmanaged.passUnretained(e)
+                }
                 // We carry the window ourselves (Control+click would be a right-click, and Stage Manager would not pick it up):
                 // the press is swallowed, the pointer circle with the app's icon rides along, and the snap circles show.
                 let (p, pid) = (e.location, stripPid)
@@ -101,6 +109,21 @@ final class OptionDrag: ObservableObject {
             if !grab(at: e.location) { break }
             active = true
             return nil
+        case .leftMouseDragged where !active && stripNative:
+            let p = e.location
+            showBadge(true, at: p)
+            let z = zoneRect(at: p)
+            if z != lastZone { lastZone = z; DispatchQueue.main.async { self.showZone(z); self.dots.active = z?.zone ?? ""; self.dots.screen = z?.display ?? 0 } }
+            e.flags.remove(modifier)
+            return Unmanaged.passUnretained(e)
+        case .leftMouseUp where !active && stripNative:
+            stripNative = false
+            let p = e.location
+            let zone = zoneRect(at: p) ?? lastZone; lastZone = nil
+            DispatchQueue.main.async { self.showZone(nil); self.dots.active = "" }
+            e.flags.remove(modifier)
+            if let zone { mover.async { [weak self] in self?.snapNativeDrop(zone, at: p) } }
+            return Unmanaged.passUnretained(e)
         case .leftMouseDragged where !active && stripWid != 0:
             let p = e.location
             showBadge(true, at: p)
@@ -119,7 +142,6 @@ final class OptionDrag: ObservableObject {
             showBadge(e.flags.contains(modifier), at: p)
             DispatchQueue.main.async { self.dropRing(into: zone?.rect); self.showZone(nil); self.dots.active = "" }
             // Bring the window out of the strip, then (if you let go on a snap circle) put it there.
-            Self.settleUntil = Date().addingTimeInterval(0.6)
             mover.async { [weak self] in self?.takeFromStrip(zone, pid: pid, wid: wid, at: p) }
             return nil
         case .leftMouseDragged where active:
@@ -300,6 +322,30 @@ final class OptionDrag: ObservableObject {
         }
         return out
     }
+    /// Read straight from the window server (not the bar's copy, which can lag a Space switch). A display listed as
+    /// "Main" is the main display, unless every display shares one set of Spaces ("*"). A maximized window on the
+    /// desktop is NOT full screen: only a real full-screen Space hides the snap spots.
+    static func liveFullScreens(mainUUID: String?) -> Set<String> {
+        guard let raw = dragDisplaySpaces(dragConn())?.takeRetainedValue() as? [NSDictionary] else { return [] }
+        let shared = raw.count == 1 && NSScreen.screens.count > 1
+        var out = Set<String>()
+        for d in raw {
+            let cur = ((d["Current Space"] as? NSDictionary)?["ManagedSpaceID"] as? Int) ?? -1
+            let spaces = (d["Spaces"] as? [NSDictionary]) ?? []
+            guard spaces.first(where: { (($0["ManagedSpaceID"] as? Int) ?? -2) == cur })?["type"] as? Int == 4 else { continue }
+            let id = (d["Display Identifier"] as? String) ?? ""
+            if shared { out.insert("*") }
+            else if id.count < 10 { if let m = mainUUID { out.insert(m.uppercased()) } }
+            else { out.insert(id.uppercased()) }
+        }
+        return out
+    }
+    /// Re-reads full-screen state right now (on the drag thread): called when the drag key goes down and on every press.
+    private func refreshFullScreens() {
+        lock.lock(); let m = screens.first?.uuid; lock.unlock()
+        let fs = Self.liveFullScreens(mainUUID: m)
+        lock.lock(); fullScreens = fs; lock.unlock()
+    }
     private func isFullScreen(_ uuid: String?) -> Bool {
         lock.lock(); let fs = fullScreens; lock.unlock()
         return fs.contains("*") || (uuid.map { fs.contains($0.uppercased()) } ?? false)
@@ -476,6 +522,8 @@ final class OptionDrag: ObservableObject {
     private var stripWid: CGWindowID = 0
     private var stripPid: pid_t = 0
     private var stripDown = CGPoint.zero
+    /// Stage Manager is carrying a thumbnail itself (we couldn't tell which window it was): snap circles still show.
+    private var stripNative = false
 
     /// Pressed on the Stage Manager strip? The strip draws a WindowManager window right over each thumbnail, with the app's
     /// own window just behind it. Returns true for a strip press (and remembers that window); we then ask no other app anything.
@@ -485,22 +533,55 @@ final class OptionDrag: ObservableObject {
             let b = (w[kCGWindowBounds as String] as? [String: Double]) ?? [:]
             return CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: b["Width"] ?? 0, height: b["Height"] ?? 0)
         }
-        guard let i = list.firstIndex(where: { ($0[kCGWindowLayer as String] as? Int) == 0 && rect($0).contains(p) }),
-              (list[i][kCGWindowOwnerName as String] as? String) == "WindowManager" else { return false }
-        let r = rect(list[i])
-        guard r.width < 260, r.height < 300 else { return false }
         let me = ProcessInfo.processInfo.processIdentifier
-        // The strip slides about while it settles, so match loosely: the app window just behind the overlay, under the pointer.
-        if let w = list[(i + 1)...].first(where: {
-            let q = rect($0)
-            return ($0[kCGWindowLayer as String] as? Int) == 0 && ($0[kCGWindowOwnerPID as String] as? pid_t) != me
-                && ($0[kCGWindowOwnerName as String] as? String) != "WindowManager"
-                && q.insetBy(dx: -6, dy: -6).contains(p) && q.width < 260 && q.height < 300
-        }), let wid = w[kCGWindowNumber as String] as? CGWindowID, let pid = w[kCGWindowOwnerPID as String] as? pid_t {
+        func small(_ r: CGRect) -> Bool { r.width >= 24 && r.height >= 24 && r.width < 260 && r.height < 300 }
+        func isApp(_ w: [String: Any]) -> Bool {
+            (w[kCGWindowLayer as String] as? Int) == 0 && (w[kCGWindowOwnerPID as String] as? pid_t) != me
+                && (w[kCGWindowOwnerName as String] as? String) != "WindowManager" && ((w[kCGWindowAlpha as String] as? Double) ?? 1) > 0.05
+        }
+        guard let i = list.firstIndex(where: { ($0[kCGWindowLayer as String] as? Int) == 0 && rect($0).contains(p)
+                                                && ($0[kCGWindowOwnerPID as String] as? pid_t) != me }) else { return false }
+        let top = list[i], r = rect(top)
+        let overlay = (top[kCGWindowOwnerName as String] as? String) == "WindowManager"
+        if overlay {
+            guard small(r) else { return false }
+        } else {
+            // No overlay yet (the strip is still sliding in after you brought it out): a small app window at the screen's
+            // edge with Stage Manager on is a thumbnail too.
+            lock.lock(); let scr = screens; lock.unlock()
+            guard WindowView.stageManager, small(r), r.width < 180, r.height < 200, isApp(top),
+                  let d = scr.first(where: { $0.cg.contains(p) })?.cg, r.minX - d.minX < 200 || d.maxX - r.maxX < 200 else { return false }
+        }
+        // The strip slides about while it settles, so match loosely: the app window under (or nearest to) the pointer.
+        let cands = list.filter { isApp($0) && small(rect($0)) }
+        func dist(_ w: [String: Any]) -> CGFloat { let q = rect(w); return hypot(q.midX - p.x, q.midY - p.y) }
+        let hit = overlay ? cands.first { rect($0).insetBy(dx: -24, dy: -24).contains(p) } : top
+        let pick = hit ?? cands.filter { dist($0) < 150 }.min { dist($0) < dist($1) }
+        if let w = pick, let wid = w[kCGWindowNumber as String] as? CGWindowID, let pid = w[kCGWindowOwnerPID as String] as? pid_t {
             stripWid = wid; stripPid = pid; stripDown = p; lastZone = nil
             BrowserMedia.log("strip press at \(p): window \(wid)")
-        }
+        } else { BrowserMedia.log("strip press at \(p): no window found, Stage Manager carries it") }
         return true
+    }
+
+    /// Stage Manager carried a window out by itself and you let go on a snap circle: snap the window it dropped.
+    private func snapNativeDrop(_ snap: Snap, at p: CGPoint) {
+        let me = ProcessInfo.processInfo.processIdentifier
+        for _ in 0..<12 {
+            Thread.sleep(forTimeInterval: 0.08)
+            let list = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []
+            guard let w = list.first(where: {
+                let b = ($0[kCGWindowBounds as String] as? [String: Double]) ?? [:]
+                let r = CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: b["Width"] ?? 0, height: b["Height"] ?? 0)
+                return ($0[kCGWindowLayer as String] as? Int) == 0 && ($0[kCGWindowOwnerPID as String] as? pid_t) != me
+                    && ($0[kCGWindowOwnerName as String] as? String) != "WindowManager" && r.width >= 260 && r.insetBy(dx: -40, dy: -40).contains(p)
+            }), let wid = w[kCGWindowNumber as String] as? CGWindowID, let pid = w[kCGWindowOwnerPID as String] as? pid_t else { continue }
+            BrowserMedia.log("strip native drop: window \(wid)")
+            Self.settleUntil = Date().addingTimeInterval(0.1)
+            snapDropped(snap, pid: pid, wid: wid)
+            return
+        }
+        BrowserMedia.log("strip native drop: nothing landed")
     }
 
     /// Brings a Stage Manager thumbnail's window onto the stage (what clicking it does), then snaps it if you let go on a circle.
@@ -522,8 +603,9 @@ final class OptionDrag: ObservableObject {
             if let ax = (v as? [AXUIElement])?.first(where: { var n: CGWindowID = 0; _ = axWindowID($0, &n); return n == wid }) {
                 AXUIElementPerformAction(ax, kAXRaiseAction as CFString)
             }
-            Thread.sleep(forTimeInterval: 0.5)
+            WindowView.waitOut(wid, max: 0.7)
         }
+        Self.settleUntil = Date().addingTimeInterval(0.1)   // just enough for Stage Manager's landing animation
         BrowserMedia.log("strip take wid=\(wid) bounds=\(String(describing: WindowView.bounds(wid))) zone=\(snap?.id ?? "none")")
         if let snap { snapDropped(snap, pid: pid, wid: wid) }
     }
@@ -678,6 +760,9 @@ final class OptionDrag: ObservableObject {
             let r = CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: b["Width"] ?? 0, height: b["Height"] ?? 0)
             guard r.contains(p) else { continue }
             guard pid != me else { return false }
+            // See-through or system windows (Stage Manager's, the Dock's) sit over maximized windows: look past them.
+            if ((w[kCGWindowAlpha as String] as? Double) ?? 1) < 0.05 || r.width < 40 || r.height < 40 { continue }
+            if ["WindowManager", "Dock", "Window Server", "Control Center", "Notification Center"].contains(w[kCGWindowOwnerName as String] as? String ?? "") { continue }
             return begin(pid: pid, wid: wid, rect: r, at: p)
         }
         return false
@@ -686,10 +771,11 @@ final class OptionDrag: ObservableObject {
     /// Starts dragging this window from the pointer spot `p`.
     private func begin(pid: pid_t, wid: CGWindowID, rect r: CGRect, at p: CGPoint) -> Bool {
         let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 2)
+        AXUIElementSetMessagingTimeout(app, 0.4)
         var v: CFTypeRef?
         AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &v)
-        guard let ax = (v as? [AXUIElement])?.first(where: { var n: CGWindowID = 0; _ = axWindowID($0, &n); return n == wid }) else { return false }
+        guard let ax = (v as? [AXUIElement])?.first(where: { var n: CGWindowID = 0; _ = axWindowID($0, &n); return n == wid }) else {
+            BrowserMedia.log("grab: no AX window \(wid) for pid \(pid)"); return false }
         AXUIElementSetMessagingTimeout(ax, 0.5)
         guard !SpaceMover.isFull(ax) else { return false }
         self.pid = pid; self.wid = wid; win = ax

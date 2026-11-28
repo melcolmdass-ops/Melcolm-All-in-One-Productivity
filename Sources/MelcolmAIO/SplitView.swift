@@ -109,7 +109,10 @@ enum WindowView: String, CaseIterable, Identifiable {
         if t.minX < display.minX + 2 || t.maxX > display.maxX - 2 {
             let edge = CGPoint(x: left ? display.minX + 1 : display.maxX - 2, y: min(max(t.midY, display.minY + 60), display.maxY - 60))
             for dx in [0.0, 1.0, 0.0] { mouse(.mouseMoved, CGPoint(x: edge.x + (left ? dx : -dx), y: edge.y)); Thread.sleep(forTimeInterval: 0.08) }
-            Thread.sleep(forTimeInterval: 0.6)
+            // Wait only until the strip has slid in (it used to be a fixed 0.6 s).
+            let until = Date().addingTimeInterval(0.6)
+            while Date() < until, let n = bounds(wid), n.minX < display.minX + 2 || n.maxX > display.maxX - 2 { Thread.sleep(forTimeInterval: 0.04) }
+            Thread.sleep(forTimeInterval: 0.05)
             guard let n = bounds(wid) else { return }
             t = n
             guard t.minX >= display.minX, t.maxX <= display.maxX else { return }
@@ -118,7 +121,13 @@ enum WindowView: String, CaseIterable, Identifiable {
         mouse(.mouseMoved, at); Thread.sleep(forTimeInterval: 0.05)
         mouse(.leftMouseDown, at, shift: true); Thread.sleep(forTimeInterval: 0.05)
         mouse(.leftMouseUp, at, shift: true)
-        Thread.sleep(forTimeInterval: 0.45)
+        waitOut(wid, max: 0.45)
+    }
+
+    /// Waits until a strip thumbnail has grown back into a full window (or `max` seconds pass).
+    static func waitOut(_ wid: CGWindowID, max: Double) {
+        let until = Date().addingTimeInterval(max)
+        while Date() < until { if let b = bounds(wid), b.width >= 260 { Thread.sleep(forTimeInterval: 0.06); return }; Thread.sleep(forTimeInterval: 0.03) }
     }
 
     /// Arranges the dropped window plus the most recent others into this view. `visible` is the
@@ -128,7 +137,7 @@ enum WindowView: String, CaseIterable, Identifiable {
         DispatchQueue.global(qos: .userInitiated).async {
             let stage = Self.stageManager
             // Let Stage Manager finish settling after the drop (it may have just sent the last app to its strip).
-            if stage { Thread.sleep(forTimeInterval: 0.3) }
+            if stage { Thread.sleep(forTimeInterval: keepInPlace ? 0.08 : 0.3) }
             let others = Self.recent(excluding: wid, on: display).filter { w in
                 // Never pull a full-screen window out of its Space.
                 guard let ax = SpaceMover.window(pid: w.pid, wid: w.wid) else { return false }
