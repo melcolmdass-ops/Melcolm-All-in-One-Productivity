@@ -290,7 +290,7 @@ struct DisplayLookPage: View {
                     Spacer()
                     Toggle("", isOn: $areaLabels).labelsHidden()
                 }
-                Text("Rest the pointer on the main bar, the pages row, the page or the utility bar and a small tag names it.")
+                Text("A small caption names the main bar, the page bar and the utility bar.")
                     .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }.padding(.vertical, 6)
         }

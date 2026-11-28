@@ -90,37 +90,23 @@ extension PanelPage {
     }
 }
 
-/// A small name tag for an area of the bar ("Main bar", "Utility bar", "Pages", "Page"). It fades in when you rest the
-/// pointer on the area for a moment and fades out when you leave. Settings ▸ Display ▸ Area labels turns it off.
+/// A small caption naming an area of the panel ("Page bar", "Utility bar", "Page"), shown above it.
+/// Settings > Colors & Display > Display > Area labels turns the captions off.
 struct AreaLabel: ViewModifier {
     let text: String; let icon: String
-    var alignment: Alignment = .topTrailing
-    var dy: CGFloat = -8
     @AppStorage("areaLabels") var on = true
-    final class Hover: ObservableObject { @Published var shown = false; var token = 0 }
-    @StateObject private var h = Hover()
     func body(content: Content) -> some View {
-        content
-            .overlay(alignment: alignment) {
-                if h.shown && on {
-                    Label(text, systemImage: icon).font(.system(size: 10, weight: .bold)).labelStyle(.titleAndIcon)
-                        .foregroundStyle(.white).padding(.horizontal, 8).frame(height: 18)
-                        .background(Capsule().fill(accent)).overlay(Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 0.8))
-                        .offset(x: -8, y: dy).allowsHitTesting(false)
-                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
-                }
+        VStack(alignment: .leading, spacing: 5) {
+            if on {
+                Label(text.uppercased(), systemImage: icon).font(.system(size: 10, weight: .heavy)).kerning(0.8)
+                    .foregroundStyle(accent.opacity(0.9)).padding(.leading, 4)
             }
-            .onHover { inside in
-                h.token += 1; let t = h.token
-                if inside { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { if t == h.token { withAnimation(.easeOut(duration: 0.15)) { h.shown = true } } } }
-                else { withAnimation(.easeOut(duration: 0.15)) { h.shown = false } }
-            }
+            content
+        }
     }
 }
 extension View {
-    func areaLabel(_ text: String, _ icon: String, alignment: Alignment = .topTrailing, dy: CGFloat = -8) -> some View {
-        modifier(AreaLabel(text: text, icon: icon, alignment: alignment, dy: dy))
-    }
+    func areaLabel(_ text: String, _ icon: String) -> some View { modifier(AreaLabel(text: text, icon: icon)) }
 }
 
 /// The panel that slides out of the island: a home grid, and one clean page per button.
@@ -137,14 +123,13 @@ struct PanelView: View {
         VStack(spacing: 8) {
         if onTab {
             if !state.byHover && showHint { spaceHint }
-            tabs.areaLabel("Pages", "square.grid.2x2.fill", dy: -4)
+            tabs.areaLabel("Page bar", "square.grid.2x2.fill")
         }
         ZStack(alignment: .top) {
             if state.page == .home {
-                HomePage().areaLabel("Page", "doc.text.fill", dy: -2).transition(.opacity)
+                HomePage().transition(.opacity)
             } else if onTab {
                 ScrollView(showsIndicators: false) { Self.pageContent(state.page).frame(maxWidth: .infinity) }
-                    .areaLabel("Page", "doc.text.fill", dy: -2)
                     .transition(.opacity)
             } else {
                 VStack(spacing: 12) {
@@ -194,7 +179,7 @@ struct PanelView: View {
                 if badge > 0 { Text("\(badge)").font(.system(size: 10, weight: .heavy)).padding(.horizontal, 6).frame(height: 16).background(Capsule().fill(.white.opacity(0.2))) }
             }
             .foregroundStyle(on ? .white : .white.opacity(0.55))
-            .padding(.horizontal, 12).frame(height: 28)
+            .padding(.horizontal, 13).frame(height: 34)
             .background(Capsule().fill(on ? AnyShapeStyle(accent.opacity(0.28)) : AnyShapeStyle(.white.opacity(0.06))))
             .overlay(Capsule().strokeBorder(on ? accent : .clear, lineWidth: 1.2))
             .contentShape(Capsule())
@@ -299,7 +284,7 @@ struct HomePage: View {
           .scrollIndicators(.visible)
             Hairline()
             HStack(spacing: 10) {
-                UtilityBar(items: PanelPage.utility(utilityRaw)).areaLabel("Utility bar", "slider.horizontal.3", dy: -12)
+                UtilityBar(items: PanelPage.utility(utilityRaw)).areaLabel("Utility bar", "slider.horizontal.3")
                 Button { state.page = .settings } label: {
                     Image(systemName: "gearshape.fill").font(.system(size: 12))
                         .frame(width: 28, height: 28).background(Circle().fill(.white.opacity(0.08)))
@@ -847,7 +832,7 @@ struct UtilityBar: View {
                             .foregroundStyle(block.on ? .white : p.tint[0])
                         Text(block.on ? "Blocked" : "Keys").font(.system(size: 11, weight: .semibold)).lineLimit(1)
                     }
-                    .padding(.horizontal, 9).frame(height: 28)
+                    .padding(.horizontal, 9).frame(height: 34)
                     .background(Capsule().fill(block.on ? AnyShapeStyle(p.tint[0]) : AnyShapeStyle(Color.white.opacity(0.07)))
                         .overlay(Capsule().strokeBorder(.white.opacity(0.08), lineWidth: 1)))
                     .contentShape(Capsule())
@@ -868,7 +853,7 @@ struct UtilityBar: View {
                             Text(label(p)).font(.system(size: 11, weight: .semibold).monospacedDigit()).lineLimit(1)
                         }
                     }
-                    .padding(.horizontal, 9).frame(height: 28)
+                    .padding(.horizontal, 9).frame(height: 34)
                     .background(Capsule().fill(.white.opacity(open == p.rawValue ? 0.16 : 0.07))
                         .overlay(Capsule().strokeBorder(.white.opacity(0.08), lineWidth: 1)))
                     .contentShape(Capsule())
@@ -999,7 +984,7 @@ struct SpaceHintBox: View {
             Text("switch Space · wraps · only while the bar is open").font(.system(size: 10.5, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 10).frame(height: 28)
+        .padding(.horizontal, 10).frame(height: 34)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(accent.opacity(0.08))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(accent.opacity(0.55), lineWidth: 1)))
         .transition(.opacity)

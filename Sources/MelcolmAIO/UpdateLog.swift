@@ -26,12 +26,14 @@ enum UpdateLog {
     static let all: [AppUpdate] = [
         AppUpdate(version: "2.61", date: "November 28th, 2026", title: "A page bar you choose, and area labels",
                   improvements: [
-                      "The row under the bar (Home, Notifications) is now a page bar. Home is fixed; Notifications, Connections (Wi-Fi and Bluetooth), Focus, Now Playing and every other page can be turned on or off as a tab in Settings > Pages > Page bar. It starts with Notifications, Connections, Focus and Now Playing.",
-                      "Resting the pointer on the main bar, the pages row, the page or the utility bar shows a small tag naming it. Turn the tags off in Settings > Colors & Display > Display > Area labels.",
+                      "The row under the bar (Home, Notifications) is now a page bar. Home is fixed; Notifications, Connections (Wi-Fi and Bluetooth), Focus, Now Playing and every other page can be turned on or off as a tab in Settings > Page Bar. It starts with Notifications, Connections, Focus and Now Playing.",
+                      "The main bar, the page bar and the utility bar now carry a small caption naming them, and each is a little taller. Turn the captions off in Settings > Colors & Display > Display > Area labels.",
                   ],
-                  fixes: [],
+                  fixes: [
+                      "Control-drag (from Stage Manager or any window) while the panel is open: the panel now folds away as the drag starts, so the page bar and pages no longer sit over the snap circles, especially New Space at the top middle.",
+                  ],
                   features: [
-                      "Settings > Pages > Page bar: every page that can be a tab, each with a tick, and a Reset to default button.",
+                      "Settings > Page Bar: every page that can be a tab, each with a tick, and a Reset to default button.",
                   ],
                   icons: ["square.grid.2x2.fill", "tag.fill"], tint: purple),
         AppUpdate(version: "2.60", date: "November 27th, 2026", title: "Faster Stage Manager drags, maximized windows, clearer Wi-Fi and Bluetooth",

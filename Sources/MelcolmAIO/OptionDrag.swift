@@ -97,17 +97,19 @@ final class OptionDrag: ObservableObject {
                     // Couldn't tell which window the thumbnail is: let Stage Manager carry it (without Control, so it isn't a
                     // right-click), keep the snap circles up, and snap whatever it drops (see mouse-up).
                     stripNative = true; lastZone = nil
+                    DispatchQueue.main.async { self.onDragStart() }
                     e.flags.remove(modifier); return Unmanaged.passUnretained(e)
                 }
                 // We carry the window ourselves (Control+click would be a right-click, and Stage Manager would not pick it up):
                 // the press is swallowed, the pointer circle with the app's icon rides along, and the snap circles show.
                 let (p, pid) = (e.location, stripPid)
-                DispatchQueue.main.async { self.showRing(at: p, pid: pid) }
+                DispatchQueue.main.async { self.onDragStart(); self.showRing(at: p, pid: pid) }
                 showBadge(true, at: p)
                 return nil
             }
             if !grab(at: e.location) { break }
             active = true
+            DispatchQueue.main.async { self.onDragStart() }
             return nil
         case .leftMouseDragged where !active && stripNative:
             let p = e.location
@@ -647,6 +649,9 @@ final class OptionDrag: ObservableObject {
     private var ghostModel: GhostModel?
     /// Called when a window is dropped on a display's bar (AppDelegate shows the pop-up there).
     var onDropToBar: (CGDirectDisplayID, String) -> Void = { _, _ in }
+    /// A drag just started: the open panel (page bar, pages, utility bar) folds away so it can't cover the snap circles,
+    /// in particular the top-middle New Space circle, which sits right where the panel's tabs are.
+    var onDragStart: () -> Void = {}
 
     /// Snap drop: the copy glides into the spot and fades as the real window appears there.
     private func flyGhost(to z: CGRect) {

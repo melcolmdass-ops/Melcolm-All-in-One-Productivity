@@ -11,6 +11,7 @@ struct IslandView: View {
     @ObservedObject var optionDrag = OptionDrag.shared
     var hoverIsland: Bool { (hoverModel.island || (optionDrag.overBar != nil && optionDrag.overBar == state.displayID)) && !state.expanded }
     @AppStorage("colRev") var colRev = 0
+    @AppStorage("areaLabels") var showLabels = true
     let toggle: () -> Void
     let hover: (Bool) -> Void
     var openPage: (PanelPage) -> Void = { _ in }
@@ -26,9 +27,13 @@ struct IslandView: View {
 
         VStack(spacing: 0) {
             TopBar(toggle: toggle, openPage: openPage)
-                .frame(width: state.expanded ? nil : collapsedW, height: state.barHeight)
-                .areaLabel("Main bar", "menubar.rectangle", alignment: .bottomTrailing, dy: state.expanded ? 7 : -2)
+                .frame(width: state.expanded ? nil : collapsedW, height: state.barHeight + (state.expanded ? 6 : 0))
+
             if state.expanded {
+                if showLabels {
+                    Label("MAIN BAR", systemImage: "menubar.rectangle").font(.system(size: 10, weight: .heavy)).kerning(0.8)
+                        .foregroundStyle(accent.opacity(0.9)).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 22).padding(.top, 6).padding(.bottom, 2)
+                }
                 PanelView()
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.35, anchor: .top)),
                                             removal: .opacity.combined(with: .scale(scale: 0.5, anchor: .top))))
@@ -331,7 +336,7 @@ struct SettingsTab: View {
     enum Page: String, CaseIterable { case general = "General", commands = "Commands", bar = "Bar", display = "Display on bar", spaces = "Spaces", dragging = "Dragging", mouse = "Mouse", hover = "Hover bar", panel = "Pages", pageBar = "Page bar", utility = "Utility Bar", focus = "Focus Workflows", feedback = "Feedback & Pop-ups", colors = "Colors", look = "Display", rules = "Master Rules", updates = "Update Log" }
     /// Top tabs, each with its own sub-tabs.
     static let groups: [(name: String, tabs: [Page])] = [
-        ("General", [.general, .commands, .rules, .updates]), ("Main Bar", [.bar, .display, .spaces, .mouse, .hover]), ("Pages", [.panel, .pageBar]), ("Dragging", [.dragging]), ("Utility Bar", [.utility]),
+        ("General", [.general, .commands, .rules, .updates]), ("Main Bar", [.bar, .display, .spaces, .mouse, .hover]), ("Pages", [.panel]), ("Page Bar", [.pageBar]), ("Dragging", [.dragging]), ("Utility Bar", [.utility]),
         ("Focus Workflows", [.focus]), ("Feedback & Pop-ups", [.feedback]), ("Colors & Display", [.colors, .look]),
     ]
     @AppStorage("settingsPage") var page = Page.general.rawValue
