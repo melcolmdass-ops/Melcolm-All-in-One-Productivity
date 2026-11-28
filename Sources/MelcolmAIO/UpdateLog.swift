@@ -24,6 +24,14 @@ enum UpdateLog {
 
     /// Newest first.
     static let all: [AppUpdate] = [
+        AppUpdate(version: "2.63", date: "November 29th, 2026", title: "Display & Colors: everything about how it looks, in one tab",
+                  improvements: [
+                      "Settings has a new tab, Display & Colors. It holds Colours, Box style, Beside the arrow (what shows on the bar: timer, music, their order) and Area names (main bar, page bar, utility bar), so everything about how it looks is in one place.",
+                      "Main Bar is now just size, displays and how Spaces look. Page Bar is just the Space reminder.",
+                  ],
+                  fixes: [],
+                  features: [],
+                  icons: ["paintpalette.fill", "square.on.square"], tint: purple),
         AppUpdate(version: "2.62", date: "November 28th, 2026", title: "Settings, rebuilt: six tabs, one table for pages, search",
                   improvements: [
                       "Settings went from 8 tabs and 16 sub-pages to 6 tabs with no sub-tabs: Main Bar, Pages, Page Bar, Mouse & Pop-ups, Dragging and General. Each tab scrolls, in named sections.",

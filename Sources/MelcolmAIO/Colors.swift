@@ -260,7 +260,7 @@ extension View {
 }
 
 
-/// Settings ▸ Colors & Display ▸ Display: what the bar and panel look like, each with a picture and an on/off tick.
+/// Settings ▸ Display & Colors: what the bar and panel look like, each with a picture and an on/off tick.
 struct DisplayLookPage: View {
     /// Which part to show: "box" (Main Bar tab), "hint" or "names" (Page Bar tab), or "all".
     var part = "all"

@@ -337,21 +337,22 @@ struct Card<Content: View>: View {
 struct SettingsTab: View {
     /// The old pages: each one now a section inside a tab (their pictures live in SettingsVisuals).
     enum Section: String, CaseIterable { case general = "General", commands = "Commands", bar = "Bar", display = "Display on bar", spaces = "Spaces", dragging = "Dragging", mouse = "Mouse", hover = "Hover bar", panel = "Pages", pageBar = "Page bar", utility = "Utility Bar", focus = "Focus Workflows", feedback = "Feedback & Pop-ups", colors = "Colors", look = "Display", rules = "Master Rules", updates = "Update Log" }
-    /// Six tabs, no sub-tabs: each one scrolls, in clearly named sections.
+    /// Seven tabs, no sub-tabs: each one scrolls, in clearly named sections.
     enum Page: String, CaseIterable {
-        case mainBar = "Main Bar", pages = "Pages", pageBar = "Page Bar", mouse = "Mouse & Pop-ups", dragging = "Dragging", general = "General"
+        case mainBar = "Main Bar", pages = "Pages", pageBar = "Page Bar", display = "Display & Colors", mouse = "Mouse & Pop-ups", dragging = "Dragging", general = "General"
         var icon: String {
             switch self {
-            case .mainBar: "menubar.rectangle"; case .pages: "square.grid.2x2.fill"; case .pageBar: "rectangle.topthird.inset.filled"
+            case .mainBar: "menubar.rectangle"; case .pages: "square.grid.2x2.fill"; case .pageBar: "rectangle.topthird.inset.filled"; case .display: "paintpalette.fill"
             case .mouse: "cursorarrow.rays"; case .dragging: "hand.draw.fill"; case .general: "gearshape.fill"
             }
         }
         /// The picture at the top of the tab, and what it says.
         var picture: (Section, String) {
             switch self {
-            case .mainBar: (.spaces, "Size, Spaces, what shows beside the arrow, and the bar's colours.")
+            case .mainBar: (.spaces, "Size and displays, and how your Spaces look on the bar.")
             case .pages: (.panel, "Every page in one table: on Home, in Quick view, as a tab, on the utility bar.")
-            case .pageBar: (.pageBar, "The Space reminder and the names over each area of the open bar.")
+            case .pageBar: (.pageBar, "The Space reminder on the page bar row.")
+            case .display: (.colors, "How it all looks: colours, box style, what shows beside the arrow, and the area names.")
             case .mouse: (.hover, "How the island reacts to the pointer, and every pop-up in one list.")
             case .dragging: (.dragging, "Hold a key and drag any window, snap it, or drop it on the bar.")
             case .general: (.general, "Start up, permissions, keyboard shortcuts, what's new, reset and quit.")
@@ -361,9 +362,10 @@ struct SettingsTab: View {
         static func from(_ raw: String) -> Page {
             if let p = Page(rawValue: raw) { return p }
             switch raw {
-            case "Bar", "Display on bar", "Spaces", "Colors": return .mainBar
+            case "Bar", "Spaces": return .mainBar
+            case "Display on bar", "Colors", "Display": return .display
             case "Pages", "Utility Bar", "Focus Workflows": return .pages
-            case "Page bar", "Display": return .pageBar
+            case "Page bar": return .pageBar
             case "Mouse", "Hover bar", "Feedback & Pop-ups": return .mouse
             default: return .general
             }
@@ -373,11 +375,11 @@ struct SettingsTab: View {
     static let searchIndex: [(String, Page)] = [
         ("Show on every display", .mainBar), ("Height of the bar", .mainBar), ("Icon size", .mainBar), ("Space on screen: glow or box", .mainBar),
         ("Classic switching (slower, with animation)", .mainBar), ("Display numbers or dots", .mainBar), ("App icons or plain boxes", .mainBar),
-        ("Other full-screen apps bright or dimmed", .mainBar), ("Clicking an app icon", .mainBar), ("Beside the arrow: timer and music", .mainBar),
-        ("Colours of the bar: outlines, boxes, highlights", .mainBar), ("Box style: outlined, soft, minimal", .mainBar),
+        ("Other full-screen apps bright or dimmed", .mainBar), ("Clicking an app icon", .mainBar), ("Beside the arrow: timer and music", .display),
+        ("Colours of the bar: outlines, boxes, highlights", .display), ("Box style: outlined, soft, minimal", .display),
         ("Home tiles: show or hide a page", .pages), ("Quick view on Home", .pages), ("Page bar tabs: Notifications, Connections, Focus", .pages),
         ("Utility bar chips: sound, Wi-Fi, battery, keys", .pages), ("Order of pages (drag)", .pages),
-        ("Space reminder (arrow keys switch Space)", .pageBar), ("Area names: main bar, page bar, utility bar", .pageBar),
+        ("Space reminder (arrow keys switch Space)", .pageBar), ("Area names: main bar, page bar, utility bar", .display),
         ("Open the whole panel on hover", .mouse), ("Scroll to change volume", .mouse), ("Scroll to change Space", .mouse),
         ("Close when clicking elsewhere", .mouse), ("Hover bar: smart, summary, volume, shortcuts, music", .mouse), ("Hover bar shortcuts (your apps and links)", .mouse),
         ("Pop-ups: new song, sound output, timer ends", .mouse), ("Pop-ups: charger, low battery", .mouse), ("Pop-ups: Focus mode, Space switch", .mouse),
@@ -417,8 +419,8 @@ struct SettingsTab: View {
     var body: some View {
         VStack(spacing: 10) {
             let cur = Page.from(page)
-            // Six tabs in two rows of three.
-            VStack(spacing: 4) { ForEach([Array(Page.allCases.prefix(3)), Array(Page.allCases.dropFirst(3))], id: \.first!) { row in
+            // Seven tabs in two rows (four, then three).
+            VStack(spacing: 4) { ForEach([Array(Page.allCases.prefix(4)), Array(Page.allCases.dropFirst(4))], id: \.first!) { row in
                 HStack(spacing: 4) {
                     ForEach(row, id: \.self) { g in
                         let on = g == cur && search.isEmpty
@@ -454,12 +456,13 @@ struct SettingsTab: View {
                 case .mainBar: mainBarTab
                 case .pages: pagesTab
                 case .pageBar: pageBarTab
+                case .display: displayTab
                 case .mouse: mouseTab
                 case .dragging: section("Dragging", "hand.draw.fill") { DraggingSettings() }
                 case .general: generalTab
                 }
             }
-            Text("Melcolm All-in-One Productivity · v2.62").font(.system(size: 10)).foregroundStyle(.tertiary)
+            Text("Melcolm All-in-One Productivity · v2.63").font(.system(size: 10)).foregroundStyle(.tertiary)
         }
         .font(.system(size: 12))
         .toggleStyle(.switch).controlSize(.small)
@@ -505,14 +508,19 @@ struct SettingsTab: View {
         }
     }
 
-    // MARK: the six tabs
+    // MARK: the seven tabs
 
     @ViewBuilder var mainBarTab: some View {
         section("Size and displays", "arrow.up.left.and.arrow.down.right", reset: ["islandSize", "heightMode", "customHeight", "allDisplays"]) { bar }
         section("Spaces", "square.stack.3d.up.fill", reset: ["indicatorStyle", "showNumbers", "showAppIcons", "dimOthers", "iconClick", "classicSwitching"]) { spacesPage }
-        section("Beside the arrow", "chevron.up.circle.fill", reset: ["barShowTimer", "barShowMusic", "barOrder"]) { displayPage }
-        section("Box style", "square.on.square", reset: ["boxStyle"]) { DisplayLookPage(part: "box") }
+    }
+
+    /// Everything about how it looks, in one place.
+    @ViewBuilder var displayTab: some View {
         section("Colours", "paintpalette.fill") { ColorsPage() }
+        section("Box style", "square.on.square", reset: ["boxStyle"]) { DisplayLookPage(part: "box") }
+        section("Beside the arrow", "chevron.up.circle.fill", reset: ["barShowTimer", "barShowMusic", "barOrder"]) { displayPage }
+        section("Area names", "textformat", reset: ["labelMain", "labelPageBar", "labelUtility"]) { DisplayLookPage(part: "names") }
     }
 
     @ViewBuilder var pagesTab: some View {
@@ -521,7 +529,6 @@ struct SettingsTab: View {
 
     @ViewBuilder var pageBarTab: some View {
         section("Space reminder", "arrow.left.arrow.right", reset: ["showSpaceHint"]) { DisplayLookPage(part: "hint") }
-        section("Area names", "textformat", reset: ["labelMain", "labelPageBar", "labelUtility"]) { DisplayLookPage(part: "names") }
         HStack(spacing: 6) {
             Image(systemName: "info.circle").font(.system(size: 10.5))
             Text("Which pages are tabs is set in Pages.").font(.system(size: 10.5))
@@ -544,7 +551,7 @@ struct SettingsTab: View {
         section("Start up and permissions", "power", reset: []) { general }
         section("Keyboard shortcuts", "command", reset: []) { commandsPage }
         section("About", "info.circle.fill") {
-            row("Version") { Text("v2.62").foregroundStyle(.secondary) }
+            row("Version") { Text("v2.63").foregroundStyle(.secondary) }
             aboutRow("What's new (Update Log)", "updates") { UpdateLogPage() }
             aboutRow("Master Rules (always on)", "rules") { MasterRulesPage() }
         }

@@ -99,7 +99,7 @@ enum Band {
     static let mainText = Color(white: 0.55), pageBarText = Color(white: 0.55), utilityText = Color(white: 0.55)
 }
 /// The one divider between areas.
-/// The one divider between areas: a full line in the island outline colour (Settings > Main Bar > Colours >
+/// The one divider between areas: a full line in the island outline colour (Settings > Display & Colors > Colours >
 /// Island and divider outlines), so it joins the island's edge on both sides.
 struct BandLine: View {
     @AppStorage("colRev") var rev = 0
