@@ -90,23 +90,24 @@ extension PanelPage {
     }
 }
 
-/// A small caption naming an area of the panel ("Page bar", "Utility bar", "Page"), shown above it.
-/// Settings > Colors & Display > Display > Area labels turns the captions off.
-struct AreaLabel: ViewModifier {
-    let text: String; let icon: String
-    @AppStorage("areaLabels") var on = true
-    func body(content: Content) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            if on {
-                Label(text.uppercased(), systemImage: icon).font(.system(size: 10, weight: .heavy)).kerning(0.8)
-                    .foregroundStyle(accent.opacity(0.9)).padding(.leading, 4)
-            }
-            content
-        }
-    }
+/// The four areas of the open panel, each with its own fixed tint so they read apart at a glance.
+enum Band {
+    static let main = Color(red: 0.05, green: 0.09, blue: 0.22)       // blue
+    static let pageBar = Color(red: 0.14, green: 0.07, blue: 0.24)    // purple
+    static let page = Color(red: 0.02, green: 0.02, blue: 0.03)       // near black
+    static let utility = Color(red: 0.03, green: 0.17, blue: 0.16)    // teal
+    static let mainText = Color(red: 0.50, green: 0.68, blue: 1.0), pageBarText = Color(red: 0.78, green: 0.60, blue: 1.0), utilityText = Color(red: 0.32, green: 0.92, blue: 0.80)
 }
-extension View {
-    func areaLabel(_ text: String, _ icon: String) -> some View { modifier(AreaLabel(text: text, icon: icon)) }
+/// The one divider between areas.
+struct BandLine: View { var body: some View { Rectangle().fill(.white.opacity(0.16)).frame(height: 1) } }
+
+/// A small caption naming an area ("MAIN BAR", "PAGE BAR", "UTILITY BAR"). Each can be turned off in Settings > Display.
+struct BandCaption: View {
+    let text: String; let icon: String; let color: Color
+    var body: some View {
+        Label(text.uppercased(), systemImage: icon).font(.system(size: 10, weight: .heavy)).kerning(0.8)
+            .foregroundStyle(color).frame(maxWidth: .infinity, alignment: .leading)
+    }
 }
 
 /// The panel that slides out of the island: a home grid, and one clean page per button.
@@ -116,14 +117,22 @@ struct PanelView: View {
     @ObservedObject var notes = NotificationsModel.shared
     @AppStorage("showSpaceHint") var showHint = true
     @AppStorage("pageTabs") var pageTabsRaw = PanelPage.defaultTabs
+    @AppStorage("labelPageBar") var labelPageBar = true
+    @AppStorage("labelUtility") var labelUtility = true
+    @AppStorage("utilityItems") var utilityRaw = "sound,network,brightness,batteries"
 
     var body: some View {
         let tabPages = PanelPage.tabs(pageTabsRaw)
         let onTab = state.page == .home || tabPages.contains(state.page)
-        VStack(spacing: 8) {
+        VStack(spacing: 0) {
         if onTab {
-            if !state.byHover && showHint { spaceHint }
-            tabs.areaLabel("Page bar", "square.grid.2x2.fill")
+            VStack(spacing: 8) {
+                if !state.byHover && showHint { spaceHint }
+                if labelPageBar { BandCaption(text: "Page bar", icon: "square.grid.2x2.fill", color: Band.pageBarText).padding(.leading, 4) }
+                tabs
+            }
+            .padding(.horizontal, 18).padding(.vertical, 10).frame(maxWidth: .infinity).background(Band.pageBar)
+            BandLine()
         }
         ZStack(alignment: .top) {
             if state.page == .home {
@@ -151,9 +160,26 @@ struct PanelView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: state.page)
-        }
-        .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 16)
+        .padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Band.page)
+        if state.page == .home {
+            BandLine()
+            VStack(spacing: 6) {
+                if labelUtility { BandCaption(text: "Utility bar", icon: "slider.horizontal.3", color: Band.utilityText).padding(.leading, 4) }
+                HStack(spacing: 10) {
+                    UtilityBar(items: PanelPage.utility(utilityRaw))
+                    Button { state.page = .settings } label: {
+                        Image(systemName: "gearshape.fill").font(.system(size: 12))
+                            .frame(width: 34, height: 34).background(Circle().fill(.white.opacity(0.1)))
+                    }.buttonStyle(PressStyle()).help("Settings")
+                }
+                .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 14).frame(maxWidth: .infinity).background(Band.utility)
+        }
+        }
+        .padding(.bottom, 0)
         .onAppear { notes.start() }
         .onDisappear { notes.stop() }
     }
@@ -282,15 +308,6 @@ struct HomePage: View {
            }.padding(.trailing, 2)
           }
           .scrollIndicators(.visible)
-            Hairline()
-            HStack(spacing: 10) {
-                UtilityBar(items: PanelPage.utility(utilityRaw)).areaLabel("Utility bar", "slider.horizontal.3")
-                Button { state.page = .settings } label: {
-                    Image(systemName: "gearshape.fill").font(.system(size: 12))
-                        .frame(width: 28, height: 28).background(Circle().fill(.white.opacity(0.08)))
-                }.buttonStyle(PressStyle()).help("Settings")
-            }
-            .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
         }
     }
 

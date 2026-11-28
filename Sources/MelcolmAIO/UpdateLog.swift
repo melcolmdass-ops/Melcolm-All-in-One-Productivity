@@ -27,7 +27,7 @@ enum UpdateLog {
         AppUpdate(version: "2.61", date: "November 28th, 2026", title: "A page bar you choose, and area labels",
                   improvements: [
                       "The row under the bar (Home, Notifications) is now a page bar. Home is fixed; Notifications, Connections (Wi-Fi and Bluetooth), Focus, Now Playing and every other page can be turned on or off as a tab in Settings > Page Bar. It starts with Notifications, Connections, Focus and Now Playing.",
-                      "The main bar, the page bar and the utility bar now carry a small caption naming them, and each is a little taller. Turn the captions off in Settings > Colors & Display > Display > Area labels.",
+                      "The main bar, the page bar and the utility bar now carry a small caption naming them, and each is a little taller. Each area has its own fixed tint (blue main bar, purple page bar, near-black page, teal utility bar) with one clean divider line between them, and the old black gaps are gone. Turn each name on or off in Settings > Colors & Display > Display > Area names, with a live picture right there.",
                   ],
                   fixes: [
                       "Control-drag (from Stage Manager or any window) while the panel is open: the panel now folds away as the drag starts, so the page bar and pages no longer sit over the snap circles, especially New Space at the top middle.",

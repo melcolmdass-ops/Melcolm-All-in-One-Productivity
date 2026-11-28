@@ -255,7 +255,36 @@ struct DisplayLookPage: View {
     @AppStorage("colRev") var rev = 0
     @AppStorage("boxStyle") var boxStyle = "soft"
     @AppStorage("showSpaceHint") var showHint = true
-    @AppStorage("areaLabels") var areaLabels = true
+    @AppStorage("labelMain") var labelMain = true
+    @AppStorage("labelPageBar") var labelPageBar = true
+    @AppStorage("labelUtility") var labelUtility = true
+
+    /// A small picture of the open bar: four tinted areas, with the names showing or not as ticked.
+    var bandPreview: some View {
+        func chip(_ w: CGFloat, _ on: Bool = false) -> some View { Capsule().fill(.white.opacity(on ? 0.5 : 0.18)).frame(width: w, height: 9) }
+        return VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                if labelMain { BandCaption(text: "Main bar", icon: "menubar.rectangle", color: Band.mainText) }
+                HStack(spacing: 5) { chip(22, true); chip(22); Spacer(); chip(40) }
+            }.padding(10).frame(maxWidth: .infinity, alignment: .leading).background(Band.main)
+            BandLine()
+            VStack(alignment: .leading, spacing: 4) {
+                if labelPageBar { BandCaption(text: "Page bar", icon: "square.grid.2x2.fill", color: Band.pageBarText) }
+                HStack(spacing: 5) { chip(30, true); chip(44); chip(38); chip(36) }
+            }.padding(10).frame(maxWidth: .infinity, alignment: .leading).background(Band.pageBar)
+            BandLine()
+            VStack(alignment: .leading, spacing: 4) { RoundedRectangle(cornerRadius: 5).fill(.white.opacity(0.08)).frame(height: 26) }
+                .padding(10).frame(maxWidth: .infinity).background(Band.page)
+            BandLine()
+            VStack(alignment: .leading, spacing: 4) {
+                if labelUtility { BandCaption(text: "Utility bar", icon: "slider.horizontal.3", color: Band.utilityText) }
+                HStack(spacing: 5) { chip(36); chip(30); chip(34); chip(28) }
+            }.padding(10).frame(maxWidth: .infinity, alignment: .leading).background(Band.utility)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 1))
+        .animation(.easeOut(duration: 0.18), value: labelMain).animation(.easeOut(duration: 0.18), value: labelPageBar).animation(.easeOut(duration: 0.18), value: labelUtility)
+    }
 
     var body: some View {
         let _ = rev
@@ -284,14 +313,14 @@ struct DisplayLookPage: View {
                     .allowsHitTesting(false)
             }.padding(.vertical, 6)
             Divider().opacity(0.3)
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("Area labels").font(.system(size: 12.5, weight: .medium))
-                    Spacer()
-                    Toggle("", isOn: $areaLabels).labelsHidden()
-                }
-                Text("A small caption names the main bar, the page bar and the utility bar.")
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Area names").font(.system(size: 12.5, weight: .medium))
+                Text("Each area of the open bar has its own tint. Tick a name on to show its caption. The picture below follows your ticks.")
                     .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                HStack { Text("Main bar name").font(.system(size: 12)); Spacer(); Toggle("", isOn: $labelMain).labelsHidden() }
+                HStack { Text("Page bar name").font(.system(size: 12)); Spacer(); Toggle("", isOn: $labelPageBar).labelsHidden() }
+                HStack { Text("Utility bar name").font(.system(size: 12)); Spacer(); Toggle("", isOn: $labelUtility).labelsHidden() }
+                bandPreview
             }.padding(.vertical, 6)
         }
     }

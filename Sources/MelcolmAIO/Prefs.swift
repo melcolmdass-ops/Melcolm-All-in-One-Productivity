@@ -60,7 +60,7 @@ enum Prefs {
     /// Settings that only remember where you are in the app (which tab is open, which spot is picked).
     /// Changing them never needs the bar re-measured or the hotkeys re-registered.
     static let viewOnly: Set<String> = ["settingsPage", "zoneSelected", "notchHover", "draftShortcutName", "draftShortcutTarget",
-                                        "utilityOpen", "showSpaceHint", "areaLabels", "pageTabs", "colRev"]
+                                        "utilityOpen", "showSpaceHint", "labelMain", "labelPageBar", "labelUtility", "pageTabs", "colRev"]
     private static var lastSeen: [String: NSDictionary] = [:]
     /// True when a setting other than the view-only ones changed since the last call with this `tag`.
     /// Opening a Settings tab used to re-measure the bar and re-register every hotkey; that was the lag.

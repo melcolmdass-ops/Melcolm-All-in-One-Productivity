@@ -11,7 +11,7 @@ struct IslandView: View {
     @ObservedObject var optionDrag = OptionDrag.shared
     var hoverIsland: Bool { (hoverModel.island || (optionDrag.overBar != nil && optionDrag.overBar == state.displayID)) && !state.expanded }
     @AppStorage("colRev") var colRev = 0
-    @AppStorage("areaLabels") var showLabels = true
+    @AppStorage("labelMain") var labelMain = true
     let toggle: () -> Void
     let hover: (Bool) -> Void
     var openPage: (PanelPage) -> Void = { _ in }
@@ -26,14 +26,16 @@ struct IslandView: View {
         let shape = UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius, style: .continuous)
 
         VStack(spacing: 0) {
-            TopBar(toggle: toggle, openPage: openPage)
-                .frame(width: state.expanded ? nil : collapsedW, height: state.barHeight + (state.expanded ? 6 : 0))
-
-            if state.expanded {
-                if showLabels {
-                    Label("MAIN BAR", systemImage: "menubar.rectangle").font(.system(size: 10, weight: .heavy)).kerning(0.8)
-                        .foregroundStyle(accent.opacity(0.9)).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 22).padding(.top, 6).padding(.bottom, 2)
+            VStack(spacing: 0) {
+                TopBar(toggle: toggle, openPage: openPage)
+                    .frame(width: state.expanded ? nil : collapsedW, height: state.barHeight + (state.expanded ? 6 : 0))
+                if state.expanded && labelMain {
+                    BandCaption(text: "Main bar", icon: "menubar.rectangle", color: Band.mainText).padding(.leading, 22).padding(.top, 2).padding(.bottom, 6)
                 }
+            }
+            .background(state.expanded ? Band.main : Color.clear)
+            if state.expanded {
+                BandLine()
                 PanelView()
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.35, anchor: .top)),
                                             removal: .opacity.combined(with: .scale(scale: 0.5, anchor: .top))))
