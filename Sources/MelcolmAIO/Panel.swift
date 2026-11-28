@@ -1003,12 +1003,17 @@ struct SpaceHintBox: View {
         }
         return HStack(spacing: 6) {
             key("←"); key("→")
-            Text(compact ? "Space" : "switch Space · wraps · only while the bar is open").font(.system(size: 10.5, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
+            if compact {
+                // The whole sentence, on two short lines, so it fits beside the tabs.
+                Text("switch Space · wraps ·\nonly while the bar is open").font(.system(size: 9.5, weight: .medium)).foregroundStyle(.secondary)
+                    .lineLimit(2).multilineTextAlignment(.leading).fixedSize()
+            } else {
+                Text("switch Space · wraps · only while the bar is open").font(.system(size: 10.5, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
+            }
             if !compact { Spacer(minLength: 0) }
         }
         .padding(.horizontal, 10).frame(height: compact ? 34 : 34)
-        .help("The arrow keys switch Space · wraps · only while the bar is open")
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(accent.opacity(0.08))
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(accent.opacity(0.08))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(accent.opacity(0.55), lineWidth: 1)))
         .transition(.opacity)
     }
