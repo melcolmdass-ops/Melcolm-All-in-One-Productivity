@@ -92,14 +92,14 @@ extension PanelPage {
 
 /// The four areas of the open panel, each with its own fixed tint so they read apart at a glance.
 enum Band {
-    static let main = Color(red: 0.05, green: 0.09, blue: 0.22)       // blue
-    static let pageBar = Color(red: 0.14, green: 0.07, blue: 0.24)    // purple
-    static let page = Color(red: 0.02, green: 0.02, blue: 0.03)       // near black
-    static let utility = Color(red: 0.03, green: 0.17, blue: 0.16)    // teal
-    static let mainText = Color(red: 0.50, green: 0.68, blue: 1.0), pageBarText = Color(red: 0.78, green: 0.60, blue: 1.0), utilityText = Color(red: 0.32, green: 0.92, blue: 0.80)
+    static let main = Color(red: 0.045, green: 0.055, blue: 0.095)    // a hint of blue
+    static let pageBar = Color(red: 0.075, green: 0.055, blue: 0.10)  // a hint of purple
+    static let page = Color(red: 0.015, green: 0.015, blue: 0.02)     // near black
+    static let utility = Color(red: 0.04, green: 0.08, blue: 0.075)    // a hint of teal
+    static let mainText = Color(red: 0.52, green: 0.62, blue: 0.85), pageBarText = Color(red: 0.68, green: 0.58, blue: 0.85), utilityText = Color(red: 0.42, green: 0.78, blue: 0.70)
 }
 /// The one divider between areas.
-struct BandLine: View { var body: some View { Rectangle().fill(.white.opacity(0.16)).frame(height: 1) } }
+struct BandLine: View { var body: some View { Rectangle().fill(.white.opacity(0.10)).frame(height: 1) } }
 
 /// A small caption naming an area ("MAIN BAR", "PAGE BAR", "UTILITY BAR"). Each can be turned off in Settings > Display.
 struct BandCaption: View {
@@ -126,12 +126,15 @@ struct PanelView: View {
         let onTab = state.page == .home || tabPages.contains(state.page)
         VStack(spacing: 0) {
         if onTab {
-            VStack(spacing: 8) {
-                if !state.byHover && showHint { spaceHint }
+            VStack(spacing: 5) {
                 if labelPageBar { BandCaption(text: "Page bar", icon: "square.grid.2x2.fill", color: Band.pageBarText).padding(.leading, 4) }
-                tabs
+                // The Space reminder is a narrow box on the same row as the tabs (only when you open the bar yourself).
+                HStack(spacing: 8) {
+                    if !state.byHover && showHint { SpaceHintBox(onChange: nil, compact: true).fixedSize() }
+                    tabs
+                }
             }
-            .padding(.horizontal, 18).padding(.vertical, 10).frame(maxWidth: .infinity).background(Band.pageBar)
+            .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 8).frame(maxWidth: .infinity).background(Band.pageBar)
             BandLine()
         }
         ZStack(alignment: .top) {
@@ -160,7 +163,7 @@ struct PanelView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: state.page)
-        .padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 12)
+        .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Band.page)
         if state.page == .home {
@@ -176,7 +179,7 @@ struct PanelView: View {
                 }
                 .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 14).frame(maxWidth: .infinity).background(Band.utility)
+            .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 12).frame(maxWidth: .infinity).background(Band.utility)
         }
         }
         .padding(.bottom, 0)
@@ -990,6 +993,8 @@ struct LowPowerRow: View {
 struct SpaceHintBox: View {
     /// Tapping "Change keys" (nil in the Settings picture).
     let onChange: (() -> Void)?
+    /// Narrow version for the page bar row: just the two keys and "Space".
+    var compact = false
 
     var body: some View {
         func key(_ t: String) -> some View {
@@ -998,10 +1003,11 @@ struct SpaceHintBox: View {
         }
         return HStack(spacing: 6) {
             key("←"); key("→")
-            Text("switch Space · wraps · only while the bar is open").font(.system(size: 10.5, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
-            Spacer(minLength: 0)
+            Text(compact ? "Space" : "switch Space · wraps · only while the bar is open").font(.system(size: 10.5, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
+            if !compact { Spacer(minLength: 0) }
         }
-        .padding(.horizontal, 10).frame(height: 34)
+        .padding(.horizontal, 10).frame(height: compact ? 34 : 34)
+        .help("The arrow keys switch Space · wraps · only while the bar is open")
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(accent.opacity(0.08))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(accent.opacity(0.55), lineWidth: 1)))
         .transition(.opacity)

@@ -28,9 +28,9 @@ struct IslandView: View {
         VStack(spacing: 0) {
             VStack(spacing: 0) {
                 TopBar(toggle: toggle, openPage: openPage)
-                    .frame(width: state.expanded ? nil : collapsedW, height: state.barHeight + (state.expanded ? 6 : 0))
+                    .frame(width: state.expanded ? nil : collapsedW, height: state.barHeight + (state.expanded ? 2 : 0))
                 if state.expanded && labelMain {
-                    BandCaption(text: "Main bar", icon: "menubar.rectangle", color: Band.mainText).padding(.leading, 22).padding(.top, 2).padding(.bottom, 6)
+                    BandCaption(text: "Main bar", icon: "menubar.rectangle", color: Band.mainText).padding(.leading, 22).padding(.top, 0).padding(.bottom, 5)
                 }
             }
             .background(state.expanded ? Band.main : Color.clear)
