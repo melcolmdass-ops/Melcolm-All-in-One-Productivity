@@ -8,7 +8,7 @@ enum BarColor: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .outline: "Island outline"
+        case .outline: "Island and divider outlines"
         case .notch: "Notch outline"
         case .statusBox: "Play / Open box outline"
         case .status: "Music note, wave and timer"
@@ -137,6 +137,16 @@ struct MiniBar: View {
         .padding(.horizontal, 8).frame(height: 28)
         .background(island.fill(Color.black))
         .overlay(island.strokeBorder(col(.outline), lineWidth: 1.4).neon(BarColor.outline.color, glow(.outline) * 0.6))
+        // The outline colour also draws the lines between the main bar, page bar, page and utility bar.
+        .overlay(alignment: .bottom) {
+            if part == .outline {
+                VStack(spacing: 5) {
+                    Rectangle().fill(col(.outline)).frame(height: 1.2)
+                    Rectangle().fill(col(.outline)).frame(height: 1.2)
+                }.padding(.horizontal, 2).offset(y: 9).neon(BarColor.outline.color, 0.5)
+            }
+        }
+        .padding(.bottom, part == .outline ? 12 : 0)
         .allowsHitTesting(false)
         .help("Where \(part.title.lowercased()) shows on the bar")
     }
@@ -252,6 +262,8 @@ extension View {
 
 /// Settings ▸ Colors & Display ▸ Display: what the bar and panel look like, each with a picture and an on/off tick.
 struct DisplayLookPage: View {
+    /// Which part to show: "box" (Main Bar tab), "hint" or "names" (Page Bar tab), or "all".
+    var part = "all"
     @AppStorage("colRev") var rev = 0
     @AppStorage("boxStyle") var boxStyle = "soft"
     @AppStorage("showSpaceHint") var showHint = true
@@ -289,6 +301,7 @@ struct DisplayLookPage: View {
     var body: some View {
         let _ = rev
         VStack(alignment: .leading, spacing: 4) {
+            if part == "all" || part == "box" {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Box style").font(.system(size: 12.5, weight: .medium))
                 Picker("", selection: $boxStyle) {
@@ -297,24 +310,24 @@ struct DisplayLookPage: View {
                 Text(boxStyle == "outlined" ? "A glowing outline around each box." : boxStyle == "soft" ? "A faint fill, no outline. Calm, still grouped." : "No boxes. Spacing and thin dividers keep things apart.")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }.padding(.vertical, 6)
-            Divider().opacity(0.3)
-            Divider().opacity(0.3)
+            }
+            if part == "all" || part == "hint" {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("Space reminder").font(.system(size: 12.5, weight: .medium))
                     Spacer()
                     Toggle("", isOn: $showHint).labelsHidden()
                 }
-                Text("The line under the bar that says the arrow keys switch Spaces. Shows only when you open the bar yourself.")
+                Text("The bar beside the Page bar name that says the arrow keys switch Spaces. Shows only when you open the bar yourself.")
                     .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 SpaceHintBox(onChange: nil)
                     .opacity(showHint ? 1 : 0.35).saturation(showHint ? 1 : 0)
                     .animation(.easeOut(duration: 0.2), value: showHint)
                     .allowsHitTesting(false)
             }.padding(.vertical, 6)
-            Divider().opacity(0.3)
+            }
+            if part == "all" || part == "names" {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Area names").font(.system(size: 12.5, weight: .medium))
                 Text("Each area of the open bar has its own tint. Tick a name on to show its caption. The picture below follows your ticks.")
                     .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack { Text("Main bar name").font(.system(size: 12)); Spacer(); Toggle("", isOn: $labelMain).labelsHidden() }
@@ -322,6 +335,7 @@ struct DisplayLookPage: View {
                 HStack { Text("Utility bar name").font(.system(size: 12)); Spacer(); Toggle("", isOn: $labelUtility).labelsHidden() }
                 bandPreview
             }.padding(.vertical, 6)
+            }
         }
     }
 }

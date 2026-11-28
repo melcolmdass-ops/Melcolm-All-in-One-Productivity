@@ -409,7 +409,7 @@ struct FocusEditor: View {
 struct FocusSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("The \"Workflow completed\" pop-up is in Settings ▸ Feedback & Pop-ups.").font(.system(size: 10.5)).foregroundStyle(.secondary)
+            Text("The \"Workflow completed\" pop-up is in Settings ▸ Mouse & Pop-ups.").font(.system(size: 10.5)).foregroundStyle(.secondary)
             Divider().opacity(0.3).padding(.vertical, 4)
             Text("Focus Workflows").font(.system(size: 12.5, weight: .semibold))
             Text("Each one runs its steps in order, once, like a shortcut. Click the pencil to change them.").font(.system(size: 11)).foregroundStyle(.secondary)

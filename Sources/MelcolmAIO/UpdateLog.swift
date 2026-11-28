@@ -24,6 +24,24 @@ enum UpdateLog {
 
     /// Newest first.
     static let all: [AppUpdate] = [
+        AppUpdate(version: "2.62", date: "November 28th, 2026", title: "Settings, rebuilt: six tabs, one table for pages, search",
+                  improvements: [
+                      "Settings went from 8 tabs and 16 sub-pages to 6 tabs with no sub-tabs: Main Bar, Pages, Page Bar, Mouse & Pop-ups, Dragging and General. Each tab scrolls, in named sections.",
+                      "Pages is now one table: every page once, with ticks for Home, Quick view, Page bar tab and Utility bar. It used to be three separate screens.",
+                      "Every pop-up is in one list under Mouse & Pop-ups (they used to be in three places), and Mouse and Hover bar are together there.",
+                      "Main Bar holds size, Spaces, what shows beside the arrow, box style and colours. Page Bar holds the Space reminder and the area names.",
+                      "General has Start up and permissions, Keyboard shortcuts, About (Update Log and Master Rules open right there) and a Danger zone.",
+                      "The lines between the main bar, page bar, page and utility bar now run the full width in your outline colour, joining the island's edge. The colour is now called Island and divider outlines, and its picture shows the lines.",
+                  ],
+                  fixes: [
+                      "Reset all settings now asks first, and it sits in the Danger zone with Quit instead of next to Open at login.",
+                  ],
+                  features: [
+                      "A search box at the top of Settings: type a word and jump straight to the tab with that setting.",
+                      "Every section has its own Reset, which puts just that section back.",
+                      "Focus Workflows are edited on the Focus page in the panel (pencil and New), no longer in Settings.",
+                  ],
+                  icons: ["gearshape.fill", "magnifyingglass", "square.grid.2x2.fill"], tint: blue),
         AppUpdate(version: "2.61", date: "November 28th, 2026", title: "A page bar you choose, and area labels",
                   improvements: [
                       "The row under the bar (Home, Notifications) is now a page bar. Home is fixed; Notifications, Connections (Wi-Fi and Bluetooth), Focus, Now Playing and every other page can be turned on or off as a tab in Settings > Page Bar. It starts with Notifications, Connections, Focus and Now Playing.",

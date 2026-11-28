@@ -335,13 +335,62 @@ struct Card<Content: View>: View {
 }
 
 struct SettingsTab: View {
-    enum Page: String, CaseIterable { case general = "General", commands = "Commands", bar = "Bar", display = "Display on bar", spaces = "Spaces", dragging = "Dragging", mouse = "Mouse", hover = "Hover bar", panel = "Pages", pageBar = "Page bar", utility = "Utility Bar", focus = "Focus Workflows", feedback = "Feedback & Pop-ups", colors = "Colors", look = "Display", rules = "Master Rules", updates = "Update Log" }
-    /// Top tabs, each with its own sub-tabs.
-    static let groups: [(name: String, tabs: [Page])] = [
-        ("General", [.general, .commands, .rules, .updates]), ("Main Bar", [.bar, .display, .spaces, .mouse, .hover]), ("Pages", [.panel]), ("Page Bar", [.pageBar]), ("Dragging", [.dragging]), ("Utility Bar", [.utility]),
-        ("Focus Workflows", [.focus]), ("Feedback & Pop-ups", [.feedback]), ("Colors & Display", [.colors, .look]),
+    /// The old pages: each one now a section inside a tab (their pictures live in SettingsVisuals).
+    enum Section: String, CaseIterable { case general = "General", commands = "Commands", bar = "Bar", display = "Display on bar", spaces = "Spaces", dragging = "Dragging", mouse = "Mouse", hover = "Hover bar", panel = "Pages", pageBar = "Page bar", utility = "Utility Bar", focus = "Focus Workflows", feedback = "Feedback & Pop-ups", colors = "Colors", look = "Display", rules = "Master Rules", updates = "Update Log" }
+    /// Six tabs, no sub-tabs: each one scrolls, in clearly named sections.
+    enum Page: String, CaseIterable {
+        case mainBar = "Main Bar", pages = "Pages", pageBar = "Page Bar", mouse = "Mouse & Pop-ups", dragging = "Dragging", general = "General"
+        var icon: String {
+            switch self {
+            case .mainBar: "menubar.rectangle"; case .pages: "square.grid.2x2.fill"; case .pageBar: "rectangle.topthird.inset.filled"
+            case .mouse: "cursorarrow.rays"; case .dragging: "hand.draw.fill"; case .general: "gearshape.fill"
+            }
+        }
+        /// The picture at the top of the tab, and what it says.
+        var picture: (Section, String) {
+            switch self {
+            case .mainBar: (.spaces, "Size, Spaces, what shows beside the arrow, and the bar's colours.")
+            case .pages: (.panel, "Every page in one table: on Home, in Quick view, as a tab, on the utility bar.")
+            case .pageBar: (.pageBar, "The Space reminder and the names over each area of the open bar.")
+            case .mouse: (.hover, "How the island reacts to the pointer, and every pop-up in one list.")
+            case .dragging: (.dragging, "Hold a key and drag any window, snap it, or drop it on the bar.")
+            case .general: (.general, "Start up, permissions, keyboard shortcuts, what's new, reset and quit.")
+            }
+        }
+        /// Old saved names (and `-settingsPage` test values) still land on the right tab.
+        static func from(_ raw: String) -> Page {
+            if let p = Page(rawValue: raw) { return p }
+            switch raw {
+            case "Bar", "Display on bar", "Spaces", "Colors": return .mainBar
+            case "Pages", "Utility Bar", "Focus Workflows": return .pages
+            case "Page bar", "Display": return .pageBar
+            case "Mouse", "Hover bar", "Feedback & Pop-ups": return .mouse
+            default: return .general
+            }
+        }
+    }
+    /// What the search box can find: a few words and the tab it's on.
+    static let searchIndex: [(String, Page)] = [
+        ("Show on every display", .mainBar), ("Height of the bar", .mainBar), ("Icon size", .mainBar), ("Space on screen: glow or box", .mainBar),
+        ("Classic switching (slower, with animation)", .mainBar), ("Display numbers or dots", .mainBar), ("App icons or plain boxes", .mainBar),
+        ("Other full-screen apps bright or dimmed", .mainBar), ("Clicking an app icon", .mainBar), ("Beside the arrow: timer and music", .mainBar),
+        ("Colours of the bar: outlines, boxes, highlights", .mainBar), ("Box style: outlined, soft, minimal", .mainBar),
+        ("Home tiles: show or hide a page", .pages), ("Quick view on Home", .pages), ("Page bar tabs: Notifications, Connections, Focus", .pages),
+        ("Utility bar chips: sound, Wi-Fi, battery, keys", .pages), ("Order of pages (drag)", .pages),
+        ("Space reminder (arrow keys switch Space)", .pageBar), ("Area names: main bar, page bar, utility bar", .pageBar),
+        ("Open the whole panel on hover", .mouse), ("Scroll to change volume", .mouse), ("Scroll to change Space", .mouse),
+        ("Close when clicking elsewhere", .mouse), ("Hover bar: smart, summary, volume, shortcuts, music", .mouse), ("Hover bar shortcuts (your apps and links)", .mouse),
+        ("Pop-ups: new song, sound output, timer ends", .mouse), ("Pop-ups: charger, low battery", .mouse), ("Pop-ups: Focus mode, Space switch", .mouse),
+        ("Pop-up: focus workflow completed", .mouse), ("Pop-up: key pressed while keyboard is blocked", .mouse),
+        ("Hold a key and drag any window", .dragging), ("Key to hold: Option, Shift, Control, Command", .dragging), ("Snap circles and drop spots", .dragging),
+        ("Split, triple and quad view", .dragging), ("Gaps between windows", .dragging), ("Drag apps on the bar", .dragging),
+        ("Open at login", .general), ("Accessibility permission", .general), ("Keyboard shortcuts (commands)", .general),
+        ("Update Log: what's new", .general), ("Master Rules", .general), ("Reset all settings", .general), ("Quit Melcolm", .general),
     ]
-    @AppStorage("settingsPage") var page = Page.general.rawValue
+    @AppStorage("settingsPage") var page = Page.mainBar.rawValue
+    @AppStorage("settingsSearch") var search = ""
+    @AppStorage("aboutOpen") var aboutOpen = ""
+    @AppStorage("confirmReset") var confirmReset = false
     @AppStorage("islandSize") var size = "large"
     @AppStorage("heightMode") var heightMode = "menu"
     @AppStorage("customHeight") var customHeight = 34.0
@@ -367,66 +416,171 @@ struct SettingsTab: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            let cur = Page(rawValue: page) ?? .general
-            let group = Self.groups.first { $0.tabs.contains(cur) } ?? Self.groups[0]
-            // Two rows: the everyday tabs on top, then Colors, Master Rules and Update Log.
-            VStack(spacing: 4) { ForEach([Array(Self.groups.prefix(5)), Array(Self.groups.dropFirst(5))], id: \.first!.name) { row in
-            HStack(spacing: 3) {
-                ForEach(row, id: \.name) { g in
-                    let on = g.name == group.name
-                    Button { page = g.tabs[0].rawValue } label: {
-                        // Always fits the panel: tabs shrink a little instead of running off the edges.
-                        Text(g.name).font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+            let cur = Page.from(page)
+            // Six tabs in two rows of three.
+            VStack(spacing: 4) { ForEach([Array(Page.allCases.prefix(3)), Array(Page.allCases.dropFirst(3))], id: \.first!) { row in
+                HStack(spacing: 4) {
+                    ForEach(row, id: \.self) { g in
+                        let on = g == cur && search.isEmpty
+                        Button { page = g.rawValue; search = "" } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: g.icon).font(.system(size: 10, weight: .bold))
+                                Text(g.rawValue).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                            }
                             .foregroundStyle(on ? .white : .white.opacity(0.7))
-                            .padding(.horizontal, 6).padding(.vertical, 5).frame(maxWidth: .infinity)
-                            .background(Capsule().fill(on ? AnyShapeStyle(accent) : AnyShapeStyle(Color(white: 0.16))))
+                            .padding(.horizontal, 6).frame(maxWidth: .infinity).frame(height: 26)
+                            .background(Capsule().fill(on ? AnyShapeStyle(accent) : AnyShapeStyle(Color(white: 0.15))))
                             .contentShape(Capsule())
-                    }.buttonStyle(PressStyle()).help(g.name)
+                        }.buttonStyle(PressStyle()).help(g.rawValue)
+                    }
                 }
-            }
-            .frame(maxWidth: .infinity)
             } }
-            if group.tabs.count > 1 {
-                HStack(spacing: 14) {
-                    ForEach(group.tabs, id: \.self) { t in
-                        Button { page = t.rawValue } label: {
-                            VStack(spacing: 3) {
-                                Text(t == .general ? "Main" : t == .updates ? "Update Log" : t.rawValue).font(.system(size: 11, weight: .semibold))
-                                    .foregroundStyle(t == cur ? .white : .white.opacity(0.5))
-                                Capsule().fill(t == cur ? accent : .clear).frame(height: 2)
-                            }.fixedSize().padding(.vertical, 3).contentShape(Rectangle())
-                        }.buttonStyle(PressStyle())
-                    }
+            // Search every setting.
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                TextField("Search settings", text: $search).textFieldStyle(.plain).font(.system(size: 12))
+                if !search.isEmpty {
+                    Button { search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }.buttonStyle(.plain)
                 }
             }
-            if cur != .updates { SettingsVisual(page: cur) }
-            Card {
-                VStack(alignment: .leading, spacing: 6) {
-                    switch Page(rawValue: page) ?? .general {
-                    case .general: general
-                    case .bar: bar
-                    case .display: displayPage
-                    case .panel: panelPage
-                    case .pageBar: pageBarPage
-                    case .spaces: spacesPage
-                    case .dragging: DraggingSettings()
-                    case .mouse: mouse
-                    case .hover: hoverPage
-                    case .commands: commandsPage
-                    case .utility: utilityPage
-                    case .focus: FocusSettings()
-                    case .feedback: FeedbackPage()
-                    case .colors: ColorsPage()
-                    case .look: DisplayLookPage()
-                    case .rules: MasterRulesPage()
-                    case .updates: UpdateLogPage()
-                    }
+            .padding(.horizontal, 10).frame(height: 28)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color(white: 0.12))
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 1)))
+            if !search.isEmpty {
+                searchResults
+            } else {
+                SettingsVisual(page: cur.picture.0, titleOverride: cur.rawValue, captionOverride: cur.picture.1)
+                switch cur {
+                case .mainBar: mainBarTab
+                case .pages: pagesTab
+                case .pageBar: pageBarTab
+                case .mouse: mouseTab
+                case .dragging: section("Dragging", "hand.draw.fill") { DraggingSettings() }
+                case .general: generalTab
                 }
             }
-            Text("Melcolm All-in-One Productivity · v2.61").font(.system(size: 10)).foregroundStyle(.tertiary)
+            Text("Melcolm All-in-One Productivity · v2.62").font(.system(size: 10)).foregroundStyle(.tertiary)
         }
         .font(.system(size: 12))
         .toggleStyle(.switch).controlSize(.small)
+    }
+
+    /// One named block of a tab: a small heading (with its own Reset when it has settings to reset) over a card.
+    func section<C: View>(_ title: String, _ icon: String, reset keys: [String] = [], @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Label(title.uppercased(), systemImage: icon).font(.system(size: 10, weight: .heavy)).kerning(0.7).foregroundStyle(.white.opacity(0.55))
+                Spacer()
+                if !keys.isEmpty {
+                    Button { keys.forEach { Prefs.d.removeObject(forKey: $0) } } label: {
+                        Text("Reset").font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.45))
+                    }.buttonStyle(.plain).help("Put this section back to how it started")
+                }
+            }.padding(.horizontal, 4)
+            Card { VStack(alignment: .leading, spacing: 6) { content() } }
+        }
+    }
+
+    @ViewBuilder var searchResults: some View {
+        let q = search.lowercased().split(separator: " ")
+        let hits = Self.searchIndex.filter { item in q.allSatisfy { item.0.lowercased().contains($0) || item.1.rawValue.lowercased().contains($0) } }
+        Card {
+            VStack(alignment: .leading, spacing: 0) {
+                if hits.isEmpty {
+                    Text("Nothing matches \u{201C}\(search)\u{201D}.").font(.system(size: 12)).foregroundStyle(.secondary).padding(.vertical, 6)
+                }
+                ForEach(Array(hits.enumerated()), id: \.offset) { i, h in
+                    if i > 0 { Hairline() }
+                    Button { page = h.1.rawValue; search = "" } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: h.1.icon).font(.system(size: 11, weight: .bold)).foregroundStyle(accent).frame(width: 18)
+                            Text(h.0).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
+                            Spacer()
+                            Text(h.1.rawValue).font(.system(size: 10.5)).foregroundStyle(.secondary)
+                            Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
+                        }.frame(minHeight: 30).contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    // MARK: the six tabs
+
+    @ViewBuilder var mainBarTab: some View {
+        section("Size and displays", "arrow.up.left.and.arrow.down.right", reset: ["islandSize", "heightMode", "customHeight", "allDisplays"]) { bar }
+        section("Spaces", "square.stack.3d.up.fill", reset: ["indicatorStyle", "showNumbers", "showAppIcons", "dimOthers", "iconClick", "classicSwitching"]) { spacesPage }
+        section("Beside the arrow", "chevron.up.circle.fill", reset: ["barShowTimer", "barShowMusic", "barOrder"]) { displayPage }
+        section("Box style", "square.on.square", reset: ["boxStyle"]) { DisplayLookPage(part: "box") }
+        section("Colours", "paintpalette.fill") { ColorsPage() }
+    }
+
+    @ViewBuilder var pagesTab: some View {
+        section("Every page", "square.grid.2x2.fill", reset: ["hiddenTiles", "homePinned", "pageTabs", "utilityItems", "pageOrder"]) { pagesTable }
+    }
+
+    @ViewBuilder var pageBarTab: some View {
+        section("Space reminder", "arrow.left.arrow.right", reset: ["showSpaceHint"]) { DisplayLookPage(part: "hint") }
+        section("Area names", "textformat", reset: ["labelMain", "labelPageBar", "labelUtility"]) { DisplayLookPage(part: "names") }
+        HStack(spacing: 6) {
+            Image(systemName: "info.circle").font(.system(size: 10.5))
+            Text("Which pages are tabs is set in Pages.").font(.system(size: 10.5))
+            LinkButton("Open Pages") { page = Page.pages.rawValue }
+            Spacer()
+        }.foregroundStyle(.secondary).padding(.horizontal, 4)
+    }
+
+    @ViewBuilder var mouseTab: some View {
+        section("Mouse", "cursorarrow", reset: ["hoverToOpen", "scrollVolume", "scrollSwitches", "closeOnClickOutside"]) { mouse }
+        section("Hover bar", "rectangle.bottomhalf.inset.filled", reset: ["hoverPeek", "hoverBarMode"]) { hoverPage }
+        section("Pop-ups", "bubble.left.fill", reset: ["liveActivities", "popSong", "popOutput", "popTimer", "popCharge", "popBattery", "popFocus", "popSpace", "focusDonePopup", "keyBlockPopup"]) {
+            popupsPage
+            Hairline().padding(.vertical, 4)
+            FeedbackPage()
+        }
+    }
+
+    @ViewBuilder var generalTab: some View {
+        section("Start up and permissions", "power", reset: []) { general }
+        section("Keyboard shortcuts", "command", reset: []) { commandsPage }
+        section("About", "info.circle.fill") {
+            row("Version") { Text("v2.62").foregroundStyle(.secondary) }
+            aboutRow("What's new (Update Log)", "updates") { UpdateLogPage() }
+            aboutRow("Master Rules (always on)", "rules") { MasterRulesPage() }
+        }
+        section("Danger zone", "exclamationmark.triangle.fill") {
+            if confirmReset {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Reset every setting? Your colours, pages, shortcuts and choices all go back to how they started. This can't be undone.")
+                        .font(.system(size: 11.5)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                    HStack {
+                        Button("Cancel") { confirmReset = false }.buttonStyle(.plain).foregroundStyle(.secondary)
+                        Spacer()
+                        Button { confirmReset = false; Prefs.reset() } label: {
+                            Text("Reset everything").font(.system(size: 11.5, weight: .bold)).foregroundStyle(.white)
+                                .padding(.horizontal, 12).frame(height: 26).background(Capsule().fill(Color.red.opacity(0.8)))
+                        }.buttonStyle(PressStyle())
+                    }
+                }.padding(.vertical, 4)
+            } else {
+                row("Reset all settings") { LinkButton("Reset…") { confirmReset = true } }
+            }
+            row("Quit Melcolm") { LinkButton("Quit") { NSApp.terminate(nil) } }
+        }
+    }
+
+    /// A row that opens a long read (Update Log, Master Rules) right under it.
+    @ViewBuilder func aboutRow<C: View>(_ title: String, _ id: String, @ViewBuilder _ content: () -> C) -> some View {
+        Button { aboutOpen = aboutOpen == id ? "" : id } label: {
+            HStack {
+                Text(title).font(.system(size: 12.5, weight: .medium))
+                Spacer()
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(aboutOpen == id ? 90 : 0))
+            }.frame(minHeight: 30).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+        if aboutOpen == id { content().padding(.bottom, 6) }
+        Hairline()
     }
 
     @ViewBuilder var general: some View {
@@ -435,8 +589,6 @@ struct SettingsTab: View {
             if AXIsProcessTrusted() { Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
             else { LinkButton("Allow… (if already on, switch it off and on)") { SystemModel.open("com.apple.preference.security?Privacy_Accessibility") } }
         }
-        row("Reset all settings") { LinkButton("Reset") { Prefs.reset() } }
-        row("Quit Melcolm") { LinkButton("Quit") { NSApp.terminate(nil) } }
     }
 
     @ViewBuilder var bar: some View {
@@ -481,26 +633,11 @@ struct SettingsTab: View {
                 return true
             }
         }
-        Hairline().padding(.vertical, 2)
-        row("Pop-ups for song, output and timer") { Toggle("", isOn: $live).labelsHidden() }
     }
 
     @AppStorage("barOrder") var barOrder = "timer,music"
     @AppStorage("utilityItems") var utilityRaw = "sound,network,brightness,batteries"
 
-    @ViewBuilder var utilityPage: some View {
-        Text("The utility bar is always at the bottom of Home. Choose what sits on it. Click one on Home and its page opens as a pop-up right there. Order follows Pages.")
-            .font(.system(size: 10.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        let on = Set(utilityRaw.split(separator: ",").map(String.init))
-        ForEach(PanelPage.listed, id: \.self) { p in
-            row(p.title, pic: p) {
-                Toggle("", isOn: Binding(get: { on.contains(p.rawValue) }, set: { v in
-                    var set = on; if v { set.insert(p.rawValue) } else { set.remove(p.rawValue) }
-                    utilityRaw = PanelPage.listed.filter { set.contains($0.rawValue) }.map(\.rawValue).joined(separator: ",")
-                })).labelsHidden()
-            }
-        }
-    }
     func move(_ a: BarActivity, _ d: Int) {
         var l = BarActivity.order
         guard let i = l.firstIndex(of: a), l.indices.contains(i + d) else { return }
@@ -512,67 +649,72 @@ struct SettingsTab: View {
     }
 
     @AppStorage("pageTabs") var pageTabs = PanelPage.defaultTabs
-    /// Settings ▸ Pages ▸ Page bar: everything that can sit in the row under the bar, each on or off. Home is fixed.
-    @ViewBuilder var pageBarPage: some View {
-        let on = Set(PanelPage.tabs(pageTabs))
-        HStack(spacing: 8) {
-            Image(systemName: "house.fill").font(.system(size: 12, weight: .bold)).frame(width: 26)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Home").font(.system(size: 12.5, weight: .semibold))
-                Text("Always first. Can't be turned off.").font(.system(size: 10.5)).foregroundStyle(.secondary)
-            }
-            Spacer()
-            Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(.secondary)
-        }.padding(.vertical, 4)
-        Divider().opacity(0.3)
-        ForEach(PanelPage.tabCandidates, id: \.self) { p in
-            HStack(spacing: 8) {
-                Image(systemName: p == .notifications ? "bell.fill" : p.icon).font(.system(size: 12, weight: .bold)).frame(width: 26)
-                    .foregroundStyle(LinearGradient(colors: p.tint, startPoint: .topLeading, endPoint: .bottomTrailing))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(p.tabTitle).font(.system(size: 12.5, weight: .semibold))
-                    Text(PanelPage.tabBlurb(p)).font(.system(size: 10.5)).foregroundStyle(.secondary)
-                }
-                Spacer()
-                Toggle("", isOn: Binding(
-                    get: { on.contains(p) },
-                    set: { v in
-                        var s = Set(on); if v { s.insert(p) } else { s.remove(p) }
-                        pageTabs = PanelPage.tabCandidates.filter(s.contains).map(\.rawValue).joined(separator: ",")
-                    })).labelsHidden()
-            }.padding(.vertical, 3)
-        }
-        HStack { Spacer(); Button("Reset to default") { pageTabs = PanelPage.defaultTabs }.buttonStyle(.plain).font(.system(size: 11, weight: .semibold)).foregroundStyle(accent) }
-            .padding(.top, 6)
-    }
 
-    @ViewBuilder var panelPage: some View {
-        HStack {
-            Text("PAGE").font(.system(size: 10, weight: .heavy)).foregroundStyle(.secondary)
-            Spacer()
-            Text("QUICK VIEW (\(PanelPage.pinned(homePinned).count)/\(PanelPage.maxPinned))").font(.system(size: 10, weight: .heavy)).foregroundStyle(.secondary).frame(width: 130)
-            Text("SHOW").font(.system(size: 10, weight: .heavy)).foregroundStyle(.secondary).frame(width: 44)
+    /// Settings > Pages: every page once, with where it shows. Drag ≡ to change the order.
+    @ViewBuilder var pagesTable: some View {
+        let pins = PanelPage.pinned(homePinned)
+        let tabs = Set(PanelPage.tabs(pageTabs))
+        let chips = Set(utilityRaw.split(separator: ",").map(String.init))
+        let hidden = Set(hiddenTiles.split(separator: ",").map(String.init))
+        HStack(spacing: 0) {
+            Text("PAGE").frame(maxWidth: .infinity, alignment: .leading)
+            Text("HOME").frame(width: 48); Text("QUICK \(pins.count)/\(PanelPage.maxPinned)").frame(width: 56); Text("TAB").frame(width: 48); Text("UTILITY").frame(width: 52)
+        }.font(.system(size: 9, weight: .heavy)).foregroundStyle(.secondary)
+        pageRow(.home, title: "Home", drag: false) {
+            lock; lock; lock; Color.clear.frame(width: 52, height: 1)
+        }
+        pageRow(.notifications, title: "Notifications", drag: false) {
+            Color.clear.frame(width: 48, height: 1); Color.clear.frame(width: 56, height: 1)
+            tick(tabs.contains(.notifications)) { setTab(.notifications, $0, tabs) }.frame(width: 48)
+            Color.clear.frame(width: 52, height: 1)
         }
         ForEach(PanelPage.listed, id: \.self) { t in
-            row(t.title, drag: t) {
-                let pins = PanelPage.pinned(homePinned)
-                Toggle("", isOn: Binding(
-                    get: { pins.contains(t) },
-                    set: { on in
-                        var l = pins.filter { $0 != t }
-                        if on { l.append(t) }
-                        homePinned = l.prefix(PanelPage.maxPinned).map(\.rawValue).joined(separator: ",")
-                    })).labelsHidden().disabled(!pins.contains(t) && pins.count >= PanelPage.maxPinned)
-                    .frame(width: 130)
-                Toggle("", isOn: Binding(
-                    get: { !hiddenTiles.split(separator: ",").contains(Substring(t.rawValue)) },
-                    set: { show in
-                        var set = Set(hiddenTiles.split(separator: ",").map(String.init))
-                        if show { set.remove(t.rawValue) } else { set.insert(t.rawValue) }
-                        hiddenTiles = set.sorted().joined(separator: ",")
-                    })).labelsHidden().frame(width: 44)
+            pageRow(t, title: t.tabTitle, drag: true) {
+                tick(!hidden.contains(t.rawValue)) { show in
+                    var set = hidden; if show { set.remove(t.rawValue) } else { set.insert(t.rawValue) }
+                    hiddenTiles = set.sorted().joined(separator: ",")
+                }.frame(width: 48)
+                tick(pins.contains(t)) { on in
+                    var l = pins.filter { $0 != t }; if on { l.append(t) }
+                    homePinned = l.prefix(PanelPage.maxPinned).map(\.rawValue).joined(separator: ",")
+                }.disabled(!pins.contains(t) && pins.count >= PanelPage.maxPinned).frame(width: 56)
+                tick(tabs.contains(t)) { setTab(t, $0, tabs) }.frame(width: 48)
+                tick(chips.contains(t.rawValue)) { v in
+                    var set = chips; if v { set.insert(t.rawValue) } else { set.remove(t.rawValue) }
+                    utilityRaw = PanelPage.listed.filter { set.contains($0.rawValue) }.map(\.rawValue).joined(separator: ",")
+                }.frame(width: 52)
             }
         }
+        Text("HOME: a button on Home · QUICK: the page open on Home (up to 3) · TAB: in the page bar · UTILITY: a chip at the bottom. Home is always first in the page bar.")
+            .font(.system(size: 10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+    }
+    var lock: some View { Image(systemName: "lock.fill").font(.system(size: 9)).foregroundStyle(.secondary).frame(width: 48) }
+    func setTab(_ p: PanelPage, _ on: Bool, _ cur: Set<PanelPage>) {
+        var set = cur; if on { set.insert(p) } else { set.remove(p) }
+        pageTabs = PanelPage.tabCandidates.filter(set.contains).map(\.rawValue).joined(separator: ",")
+    }
+    /// A small round tick: easier to scan in a table than four switches per row.
+    func tick(_ on: Bool, _ set: @escaping (Bool) -> Void) -> some View {
+        Button { set(!on) } label: {
+            Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(on ? AnyShapeStyle(accent) : AnyShapeStyle(Color.white.opacity(0.25)))
+                .frame(width: 30, height: 26).contentShape(Rectangle())
+        }.buttonStyle(PressStyle())
+    }
+    func pageRow<C: View>(_ p: PanelPage, title: String, drag: Bool, @ViewBuilder _ cells: () -> C) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                HStack(spacing: 7) {
+                    Image(systemName: "line.3.horizontal").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary).opacity(drag ? 1 : 0).frame(width: 12)
+                    Image(systemName: p == .notifications ? "bell.fill" : p == .home ? "house.fill" : p.icon).font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(p == .home ? AnyShapeStyle(Color.white) : AnyShapeStyle(LinearGradient(colors: p.tint, startPoint: .topLeading, endPoint: .bottomTrailing))).frame(width: 18)
+                    Text(title).font(.system(size: 12.5, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                cells()
+            }.frame(minHeight: 30).contentShape(Rectangle())
+            Hairline().padding(.top, 3)
+        }
+        .modifier(PageDrag(page: drag ? p : nil, order: $pageOrder))
     }
 
     @ViewBuilder var spacesPage: some View {
@@ -633,14 +775,6 @@ struct SettingsTab: View {
             }.labelsHidden().frame(width: 200)
         }
         Text(hoverHelp).font(.system(size: 10.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        sectionLabel("Pop up when")
-        row("A new song starts") { Toggle("", isOn: $popSong).labelsHidden() }
-        row("Sound moves to AirPods or speakers") { Toggle("", isOn: $popOutput).labelsHidden() }
-        row("The timer ends") { Toggle("", isOn: $popTimer).labelsHidden() }
-        row("Charger plugged in or out") { Toggle("", isOn: $popCharge).labelsHidden() }
-        row("Battery gets low (20%, 10%)") { Toggle("", isOn: $popBattery).labelsHidden() }
-        row("A Focus mode starts or ends") { Toggle("", isOn: $popFocus).labelsHidden() }
-        row("You switch Space (shows which)") { Toggle("", isOn: $popSpace).labelsHidden() }
         if hoverMode == "shortcuts" {
             sectionLabel("Shortcuts")
             let items = Shortcut.parse(shortcutsRaw)
@@ -663,6 +797,20 @@ struct SettingsTab: View {
         }
     }
 
+    /// Every pop-up under the bar, in one list (the two screen pop-ups follow, with pictures).
+    @ViewBuilder var popupsPage: some View {
+        row("Pop-ups under the bar") { Toggle("", isOn: $live).labelsHidden() }
+        Group {
+            row("A new song starts") { Toggle("", isOn: $popSong).labelsHidden() }
+            row("Sound moves to AirPods or speakers") { Toggle("", isOn: $popOutput).labelsHidden() }
+            row("The timer ends") { Toggle("", isOn: $popTimer).labelsHidden() }
+            row("Charger plugged in or out") { Toggle("", isOn: $popCharge).labelsHidden() }
+            row("Battery gets low (20%, 10%)") { Toggle("", isOn: $popBattery).labelsHidden() }
+            row("A Focus mode starts or ends") { Toggle("", isOn: $popFocus).labelsHidden() }
+            row("You switch Space (shows which)") { Toggle("", isOn: $popSpace).labelsHidden() }
+        }.disabled(!live).opacity(live ? 1 : 0.45)
+    }
+
     var hoverHelp: String {
         switch hoverMode {
         case "volumeBrightness": "Volume on the left half, brightness on the right. Click or drag either one."
@@ -682,7 +830,6 @@ struct SettingsTab: View {
     @AppStorage("cmdMods") var cmdMods = "ctrlOpt"
 
     @ViewBuilder var commandsPage: some View {
-        sectionLabel("Commands")
         ForEach(Hotkeys.commands) { c in CommandRow(c: c) }
         Text("While the panel is open: Esc goes back · Space plays/pauses · ↑↓ volume · ← → change Space · , opens Settings")
             .font(.system(size: 10.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
@@ -819,7 +966,7 @@ struct ShortcutsBar: View {
                 }.buttonStyle(PressStyle()).help(s.target)
             }
             if Shortcut.parse(raw).isEmpty {
-                Text("Add apps and links in Settings ▸ Hover bar").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text("Add apps and links in Settings ▸ Mouse & Pop-ups").font(.system(size: 11)).foregroundStyle(.secondary)
             }
         }
         .padding(.horizontal, 12).foregroundStyle(.white.opacity(0.92))

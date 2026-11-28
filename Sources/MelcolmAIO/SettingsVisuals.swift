@@ -2,7 +2,9 @@ import SwiftUI
 
 /// A small picture at the top of each Settings section showing what it changes.
 struct SettingsVisual: View {
-    let page: SettingsTab.Page
+    let page: SettingsTab.Section
+    var titleOverride: String? = nil
+    var captionOverride: String? = nil
 
     var body: some View {
         HStack(spacing: 14) {
@@ -12,8 +14,8 @@ struct SettingsVisual: View {
                     .fill(LinearGradient(colors: [Color(white: 0.16), Color(white: 0.09)], startPoint: .top, endPoint: .bottom)))
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.system(size: 13, weight: .heavy))
-                Text(caption).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(titleOverride ?? title).font(.system(size: 13, weight: .heavy))
+                Text(captionOverride ?? caption).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }

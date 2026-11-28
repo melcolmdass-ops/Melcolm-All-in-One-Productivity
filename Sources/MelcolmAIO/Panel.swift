@@ -99,7 +99,12 @@ enum Band {
     static let mainText = Color(white: 0.55), pageBarText = Color(white: 0.55), utilityText = Color(white: 0.55)
 }
 /// The one divider between areas.
-struct BandLine: View { var body: some View { Rectangle().fill(.white.opacity(0.10)).frame(height: 1) } }
+/// The one divider between areas: a full line in the island outline colour (Settings > Main Bar > Colours >
+/// Island and divider outlines), so it joins the island's edge on both sides.
+struct BandLine: View {
+    @AppStorage("colRev") var rev = 0
+    var body: some View { let _ = rev; Rectangle().fill(BarColor.outline.color.opacity(0.85)).frame(height: 1) }
+}
 
 /// A small caption naming an area ("MAIN BAR", "PAGE BAR", "UTILITY BAR"). Each can be turned off in Settings > Display.
 struct BandCaption: View {
@@ -113,7 +118,7 @@ struct BandCaption: View {
 /// The panel that slides out of the island: a home grid, and one clean page per button.
 struct PanelView: View {
     @EnvironmentObject var state: IslandState
-    @AppStorage("settingsPage") var settingsPage = "General"
+    @AppStorage("settingsPage") var settingsPage = "Main Bar"
     @ObservedObject var notes = NotificationsModel.shared
     @AppStorage("showSpaceHint") var showHint = true
     @AppStorage("pageTabs") var pageTabsRaw = PanelPage.defaultTabs
@@ -218,7 +223,7 @@ struct PanelView: View {
 
     /// A short reminder under the bar (only when you open it yourself, not on hover): the arrows change Space and wrap around.
     var spaceHint: some View {
-        SpaceHintBox { settingsPage = SettingsTab.Page.commands.rawValue; state.page = .settings }
+        SpaceHintBox { settingsPage = SettingsTab.Page.general.rawValue; state.page = .settings }
     }
 
     @ViewBuilder var content: some View { Self.pageContent(state.page) }
@@ -895,7 +900,7 @@ struct UtilityBar: View {
                 }
               }
             }
-            if items.isEmpty { Text("Pick items in Settings ▸ Utility Bar").foregroundStyle(.tertiary) }
+            if items.isEmpty { Text("Pick items in Settings ▸ Pages").foregroundStyle(.tertiary) }
             Spacer(minLength: 0)
         }
     }
