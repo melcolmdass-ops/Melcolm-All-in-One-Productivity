@@ -1308,9 +1308,9 @@ struct DraggingSettings: View {
                         }.labelsHidden().pickerStyle(.segmented).frame(width: 300)
                     }.opacity(optionDrag ? 1 : 0.45).disabled(!optionDrag)
                 }
-            }
-            DragZonesCard()
-            DragSpacesCard()
+            }.jumpAnchor("drag.hold")
+            DragZonesCard().jumpAnchor("drag.snap")
+            DragSpacesCard().jumpAnchor("drag.bar")
         }
     }
 }

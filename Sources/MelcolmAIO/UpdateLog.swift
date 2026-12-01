@@ -24,6 +24,18 @@ enum UpdateLog {
 
     /// Newest first.
     static let all: [AppUpdate] = [
+        AppUpdate(version: "2.65", date: "December 1st, 2026", title: "Simpler: one smart spot, every permission in one list, fewer words",
+                  improvements: [
+                      "Beside the arrow is now one smart spot with nothing to set: a running timer shows the timer, music playing shows the song's name, and otherwise it shows the time.",
+                      "Settings search now opens the tab, scrolls straight to the setting you picked and makes it glow for a moment.",
+                      "Hint lines (the Space reminder, \"Click the artwork\", the settings links at the bottom of pages, the picture at the top of each Settings tab) now go away by themselves after you've seen them 5 times.",
+                  ],
+                  fixes: [],
+                  features: [
+                      "General ▸ Start up and permissions lists every permission the app uses (Accessibility, Full Disk Access, Screen Recording, Control Google Chrome, Location) with a tick when it's allowed and a Fix button when it isn't.",
+                      "Display & Colors ▸ Hints and small print: tick each hint on or off, see what it looks like, and bring them all back with one button.",
+                  ],
+                  icons: ["clock", "checklist", "text.bubble.fill"], tint: green),
         AppUpdate(version: "2.64", date: "December 1st, 2026", title: "A steady player, drag circles on the right screen, notifications that match your Mac",
                   improvements: [
                       "The play bar moves smoothly. It no longer jumps a second back and then a second forward while a song plays.",

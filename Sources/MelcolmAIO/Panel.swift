@@ -135,7 +135,7 @@ struct PanelView: View {
                 // Row 1: the "Page bar" name, with the Space reminder filling the rest of the row (only when you open the bar yourself).
                 HStack(spacing: 10) {
                     if labelPageBar { BandCaption(text: "Page bar", icon: "square.grid.2x2.fill", color: Band.pageBarText).fixedSize().padding(.leading, 4) }
-                    if !state.byHover && showHint { SpaceHintBox(onChange: nil, slim: true) } else { Spacer(minLength: 0) }
+                    if !state.byHover && showHint && Hint.space.visible { SpaceHintBox(onChange: nil, slim: true).onDisappear { Hint.space.markSeen() } } else { Spacer(minLength: 0) }
                 }
                 // Row 2: the page buttons.
                 tabs
@@ -147,7 +147,7 @@ struct PanelView: View {
             if state.page == .home {
                 HomePage().transition(.opacity)
             } else if onTab {
-                ScrollView(showsIndicators: false) { Self.pageContent(state.page).frame(maxWidth: .infinity) }
+                JumpScroll { Self.pageContent(state.page).frame(maxWidth: .infinity) }
                     .transition(.opacity)
             } else {
                 VStack(spacing: 12) {
@@ -163,7 +163,7 @@ struct PanelView: View {
                         Color.clear.frame(width: 64, height: 1)
                     }
                     Hairline()
-                    ScrollView(showsIndicators: false) { content.frame(maxWidth: .infinity) }
+                    JumpScroll { content.frame(maxWidth: .infinity) }
                 }
                 .transition(.opacity.combined(with: .move(edge: .trailing)))
             }
@@ -546,9 +546,11 @@ struct NowPlayingPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
             }
             if !light {
+            HintGate(.artwork) {
             Label("Click the artwork to open it where it's playing", systemImage: "hand.point.up.left.fill")
                 .font(.system(size: 10.5, weight: .medium)).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4).padding(.top, 2)
+            }
             }
             SettingsLink(title: "Sound Settings", pane: "com.apple.Sound-Settings.extension")
         }
@@ -655,7 +657,7 @@ struct SettingsLink: View {
     let title: String; var pane: String? = nil; var action: (() -> Void)? = nil
     @Environment(\.lightPage) var light
     var body: some View {
-        if !light { full }
+        if !light { HintGate(.links) { full } }
     }
     var full: some View {
         Button { if let action { action() } else if let pane { SystemModel.open(pane) } } label: {

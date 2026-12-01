@@ -194,6 +194,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Fresh answers from the background AppleScript (browser tabs, Spotify, Music) update the music right away.
         BackgroundScript.onUpdate = { [weak self] in self?.playing.refresh() }
+        // For testing: `--args -debugJump perm.fda` runs a Settings search jump 2 s after launch.
+        if let j = UserDefaults.standard.string(forKey: "debugJump") { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { SettingsJump.shared.go(j) } }
         if UserDefaults.standard.bool(forKey: "debugNotifPrefs") { DispatchQueue.global().async { NotificationsModel.dumpPrefs() } }
         playing.refresh()
         // For testing: `--args -debugPressTest YES -debugLog YES` presses Play/Pause once, then again to put it back.
@@ -515,7 +517,7 @@ final class Island: NSObject {
             // either (that re-measured the bar ~8 times a second and made everything stutter).
             app.timer.objectWillChange.receive(on: RunLoop.main).map { [weak self] _ in self?.timer.isActive ?? false }
                 .removeDuplicates().map { _ in "timer" }.eraseToAnyPublisher(),
-            app.playing.objectWillChange.receive(on: RunLoop.main).map { [weak self] _ in self?.playing.playing ?? false }
+            app.playing.objectWillChange.receive(on: RunLoop.main).map { [weak self] _ in "\(self?.playing.playing ?? false)|\(self?.playing.title ?? "")" }
                 .removeDuplicates().map { _ in "playing" }.eraseToAnyPublisher(),
             app.sound.$micInUse.removeDuplicates().map { _ in "mic" }.eraseToAnyPublisher(),
             app.focus.$active.removeDuplicates().map { _ in "focus" }.eraseToAnyPublisher(),
@@ -586,13 +588,20 @@ final class Island: NSObject {
     var icon: CGFloat = 20
     var barH: CGFloat { Prefs.d.string(forKey: "heightMode") == "custom" ? CGFloat(Prefs.d.double(forKey: "customHeight")) : screenBar }
 
+    /// Width of the song name beside the music note (capped, it's cut off with … past that).
+    static func titleWidth(_ t: String) -> CGFloat {
+        guard !t.isEmpty else { return 0 }
+        return min(120, ceil((t as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: .bold)]).width)) + 6
+    }
+
     func relayout() {
         state.iconSize = Layout.icon(forBar: barH)
         let ic = Layout.icon(forBar: barH)
         var status: CGFloat = 40 + 12                                       // arrow + divider
         switch BarActivity.current(timerOn: timer.isActive, musicOn: playing.playing) {
         case .timer: status += 92
-        case .music: status += 66                                           // music note + wave
+        case .music: status += 66 + Self.titleWidth(playing.title)           // music note + wave + song name
+        case .clock: status += 78
         case nil: status -= 12
         }
         if app.sound.micInUse { status += 30 }                                  // microphone icon

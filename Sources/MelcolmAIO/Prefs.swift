@@ -49,7 +49,9 @@ enum Prefs {
         // Window views (Split, Triple, Quad)
         "viewGaps": true,              // keep a small gap between windows arranged by a window view
         // Keyboard block (the block itself always starts off; it isn't saved)
-        "keyBlockPopup": true,         // show the key you pressed in the middle of the screen (one every 3 s)
+        "keyBlockPopup": true,
+        // Hint lines (Settings ▸ Display & Colors ▸ Hints and small print)
+        "showSpaceHint": true, "hint.artwork": true, "hint.links": true, "hint.pictures": true, "hintsAutoHide": true,         // show the key you pressed in the middle of the screen (one every 3 s)
     ]
 
     static func register() { UserDefaults.standard.register(defaults: defaults) }
@@ -67,6 +69,7 @@ enum Prefs {
     static func changed(_ tag: String) -> Bool {
         var dict = d.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "com.melcolm.allinone") ?? [:]
         for k in viewOnly { dict.removeValue(forKey: k) }
+        for k in dict.keys where k.hasPrefix("hint") { dict.removeValue(forKey: k) }   // hint ticks and look counts
         let now = dict as NSDictionary
         defer { lastSeen[tag] = now }
         return lastSeen[tag].map { !$0.isEqual(now) } ?? true
@@ -74,12 +77,13 @@ enum Prefs {
     static func bool(_ k: String) -> Bool { d.bool(forKey: k) }
 }
 
-/// The one live thing shown in the bar beside the chevron, picked by your priority order.
+/// The one thing shown in the bar beside the chevron. No settings: a running timer, else the music
+/// while it plays, else the time.
 enum BarActivity: String, CaseIterable {
-    case timer, music
-    var title: String { self == .timer ? "Clock (timer / stopwatch)" : "Music" }
-    var icon: String { self == .timer ? "timer" : "music.note" }
-    var page: PanelPage { self == .timer ? .timer : .nowPlaying }
+    case timer, music, clock
+    var title: String { self == .timer ? "Clock (timer / stopwatch)" : self == .music ? "Music" : "Time" }
+    var icon: String { self == .timer ? "timer" : self == .music ? "music.note" : "clock" }
+    var page: PanelPage { self == .music ? .nowPlaying : .timer }
     var showKey: String { self == .timer ? "barShowTimer" : "barShowMusic" }
     static var order: [BarActivity] {
         var l = (Prefs.d.string(forKey: "barOrder") ?? "").split(separator: ",").compactMap { BarActivity(rawValue: String($0)) }
@@ -87,7 +91,7 @@ enum BarActivity: String, CaseIterable {
         return l
     }
     static func current(timerOn: Bool, musicOn: Bool) -> BarActivity? {
-        order.first { Prefs.bool($0.showKey) && ($0 == .timer ? timerOn : musicOn) }
+        timerOn ? .timer : musicOn ? .music : .clock
     }
 }
 

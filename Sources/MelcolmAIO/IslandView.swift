@@ -74,9 +74,6 @@ struct TopBar: View {
     @EnvironmentObject var playing: NowPlayingModel
     @EnvironmentObject var sound: SoundModel
     @EnvironmentObject var focus: FocusModel
-    @AppStorage("barShowTimer") var showTimer = true
-    @AppStorage("barShowMusic") var showMusic = true
-    @AppStorage("barOrder") var barOrder = "timer,music"
     @AppStorage("colRev") var colRev = 0
     let toggle: () -> Void
     var openPage: (PanelPage) -> Void = { _ in }
@@ -118,7 +115,6 @@ struct TopBar: View {
                         .frame(width: 22, height: 22).background(Circle().fill(Color.orange))
                         .help("Microphone is on")
                 }
-                let _ = (barOrder, showTimer, showMusic)
                 // One glowing box: [what's playing | arrow]. Left half opens its page, right half opens the panel.
                 HStack(spacing: 0) {
                 if let a = BarActivity.current(timerOn: timer.isActive, musicOn: playing.playing) {
@@ -129,16 +125,22 @@ struct TopBar: View {
                                     .font(.system(size: 14, weight: .bold, design: .rounded).monospacedDigit())
                                     .foregroundStyle(timer.finished ? .orange : BarColor.status.color)
                                     .lineLimit(1)
-                            } else {
+                            } else if a == .music {
                                 HStack(spacing: 6) {
                                     Image(systemName: "music.note").font(.system(size: 14, weight: .bold)).foregroundStyle(BarColor.status.color)
+                                    if !playing.title.isEmpty {
+                                        Text(playing.title).font(.system(size: 12, weight: .bold)).foregroundStyle(.white.opacity(0.92))
+                                            .lineLimit(1).truncationMode(.tail).frame(maxWidth: 120, alignment: .leading)
+                                    }
                                     BeatWave().scaleEffect(1.25)
                                 }
+                            } else {
+                                BarClock()
                             }
                         }.padding(.horizontal, 9).frame(maxHeight: .infinity).contentShape(Rectangle())
                         .hoverLift("bar-status", BarColor.status.color)
                         .flash(.status)
-                    }.buttonStyle(PressStyle()).help(a == .music ? "\(playing.title) · click to open Now Playing" : "Click to open Clock")
+                    }.buttonStyle(PressStyle()).help(a == .music ? "\(playing.title) · click to open Now Playing" : a == .timer ? "Click to open Clock" : "The time · click to open Clock")
                     Capsule().fill(BarColor.statusBox.color.opacity(0.45)).frame(width: 1, height: 14)
                 }
                 Button(action: toggle) {
@@ -373,23 +375,33 @@ struct SettingsTab: View {
         }
     }
     /// What the search box can find: a few words and the tab it's on.
-    static let searchIndex: [(String, Page)] = [
-        ("Show on every display", .mainBar), ("Height of the bar", .mainBar), ("Icon size", .mainBar), ("Space on screen: glow or box", .mainBar),
-        ("Classic switching (slower, with animation)", .mainBar), ("Display numbers or dots", .mainBar), ("App icons or plain boxes", .mainBar),
-        ("Other full-screen apps bright or dimmed", .mainBar), ("Clicking an app icon", .mainBar), ("Beside the arrow: timer and music", .display),
-        ("Colours of the bar: outlines, boxes, highlights", .display), ("Box style: outlined, soft, minimal", .display),
-        ("Home tiles: show or hide a page", .pages), ("Quick view on Home", .pages), ("Page bar tabs: Notifications, Connections, Focus", .pages),
-        ("Utility bar chips: sound, Wi-Fi, battery, keys", .pages), ("Order of pages (drag)", .pages),
-        ("Space reminder (arrow keys switch Space)", .pageBar), ("Area names: main bar, page bar, utility bar", .display),
-        ("Open the whole panel on hover", .mouse), ("Scroll to change volume", .mouse), ("Scroll to change Space", .mouse),
-        ("Close when clicking elsewhere", .mouse), ("Hover bar: smart, summary, volume, shortcuts, music", .mouse), ("Hover bar shortcuts (your apps and links)", .mouse),
-        ("Pop-ups: new song, sound output, timer ends", .mouse), ("Pop-ups: charger, low battery", .mouse), ("Pop-ups: Focus mode, Space switch", .mouse),
-        ("Pop-up: focus workflow completed", .mouse), ("Pop-up: key pressed while keyboard is blocked", .mouse),
-        ("Hold a key and drag any window", .dragging), ("Key to hold: Option, Shift, Control, Command", .dragging), ("Snap circles and drop spots", .dragging),
-        ("Split, triple and quad view", .dragging), ("Gaps between windows", .dragging), ("Drag apps on the bar", .dragging),
-        ("Notifications: match System Settings", .notifications), ("Notifications: choose which apps show", .notifications),
-        ("Open at login", .general), ("Accessibility permission", .general), ("Keyboard shortcuts (commands)", .general),
-        ("Update Log: what's new", .general), ("Master Rules", .general), ("Reset all settings", .general), ("Quit Melcolm", .general),
+    static let searchIndex: [(String, Page, String)] = [
+        ("Show on every display", .mainBar, "Show on every display"), ("Height of the bar", .mainBar, "Height"), ("Icon size", .mainBar, "Icon size"),
+        ("Space on screen: glow or box", .mainBar, "Space on screen"), ("Classic switching (slower, with animation)", .mainBar, "Classic switching (slower, with animation)"),
+        ("Display numbers or dots", .mainBar, "Show display numbers (off = dots)"), ("App icons or plain boxes", .mainBar, "Show app icons (off = plain boxes)"),
+        ("Other full-screen apps bright or dimmed", .mainBar, "Other full-screen apps"), ("Clicking an app icon", .mainBar, "Clicking an app icon"),
+        ("Beside the arrow: timer, song or time", .display, "Beside the arrow"),
+        ("Colours of the bar: outlines, boxes, highlights", .display, "Colours"), ("Box style: outlined, soft, minimal", .display, "Box style"),
+        ("Hints and small print: show or hide each hint", .display, "Hints and small print"), ("Fewer words on screen", .display, "Hints and small print"),
+        ("Home tiles: show or hide a page", .pages, "Every page"), ("Quick view on Home", .pages, "Every page"), ("Page bar tabs: Notifications, Connections, Focus", .pages, "Every page"),
+        ("Utility bar chips: sound, Wi-Fi, battery, keys", .pages, "Every page"), ("Order of pages (drag)", .pages, "Every page"),
+        ("Space reminder (arrow keys switch Space)", .pageBar, "Space reminder"), ("Area names: main bar, page bar, utility bar", .display, "Area names"),
+        ("Open the whole panel on hover", .mouse, "Open the whole panel on hover"), ("Scroll to change volume", .mouse, "Scroll on the right side to change volume"),
+        ("Scroll to change Space", .mouse, "Scroll on the island to change Space"), ("Close when clicking elsewhere", .mouse, "Close when clicking elsewhere"),
+        ("Hover bar: smart, summary, volume, shortcuts, music", .mouse, "Hover bar"), ("Hover bar shortcuts (your apps and links)", .mouse, "Hover bar"),
+        ("Pop-ups: new song", .mouse, "A new song starts"), ("Pop-ups: sound output (AirPods, speakers)", .mouse, "Sound moves to AirPods or speakers"),
+        ("Pop-ups: timer ends", .mouse, "The timer ends"), ("Pop-ups: charger", .mouse, "Charger plugged in or out"), ("Pop-ups: low battery", .mouse, "Battery gets low (20%, 10%)"),
+        ("Pop-ups: Focus mode", .mouse, "A Focus mode starts or ends"), ("Pop-ups: Space switch", .mouse, "You switch Space (shows which)"),
+        ("Pop-up: focus workflow completed", .mouse, "Pop-ups"), ("Pop-up: key pressed while keyboard is blocked", .mouse, "Pop-ups"),
+        ("Hold a key and drag any window", .dragging, "drag.hold"), ("Key to hold: Option, Shift, Control, Command", .dragging, "drag.hold"),
+        ("Snap circles and drop spots", .dragging, "drag.snap"), ("Split, triple and quad view", .dragging, "drag.snap"), ("Gaps between windows", .dragging, "drag.snap"),
+        ("Drag apps on the bar", .dragging, "drag.bar"),
+        ("Notifications: match System Settings", .notifications, "Which notifications show"), ("Notifications: choose which apps show", .notifications, "Which notifications show"),
+        ("Open at login", .general, "Open at login"), ("Permissions: everything the app needs", .general, "Start up and permissions"),
+        ("Accessibility permission", .general, "perm.ax"), ("Full Disk Access permission (notifications)", .general, "perm.fda"),
+        ("Screen Recording permission", .general, "perm.screen"), ("Chrome control permission (music)", .general, "perm.chrome"), ("Location permission (Wi-Fi names)", .general, "perm.loc"),
+        ("Keyboard shortcuts (commands)", .general, "Keyboard shortcuts"),
+        ("Update Log: what's new", .general, "About"), ("Master Rules", .general, "About"), ("Reset all settings", .general, "Danger zone"), ("Quit Melcolm", .general, "Danger zone"),
     ]
     @AppStorage("settingsPage") var page = Page.mainBar.rawValue
     @AppStorage("settingsSearch") var search = ""
@@ -453,7 +465,7 @@ struct SettingsTab: View {
             if !search.isEmpty {
                 searchResults
             } else {
-                SettingsVisual(page: cur.picture.0, titleOverride: cur.rawValue, captionOverride: cur.picture.1)
+                HintGate(.pictures) { SettingsVisual(page: cur.picture.0, titleOverride: cur.rawValue, captionOverride: cur.picture.1) }
                 switch cur {
                 case .mainBar: mainBarTab
                 case .pages: pagesTab
@@ -465,7 +477,7 @@ struct SettingsTab: View {
                 case .general: generalTab
                 }
             }
-            Text("Melcolm All-in-One Productivity · v2.64").font(.system(size: 10)).foregroundStyle(.tertiary)
+            Text("Melcolm All-in-One Productivity · v2.65").font(.system(size: 10)).foregroundStyle(.tertiary)
         }
         .font(.system(size: 12))
         .toggleStyle(.switch).controlSize(.small)
@@ -485,6 +497,7 @@ struct SettingsTab: View {
             }.padding(.horizontal, 4)
             Card { VStack(alignment: .leading, spacing: 6) { content() } }
         }
+        .jumpAnchor(title)
     }
 
     @ViewBuilder var searchResults: some View {
@@ -497,7 +510,7 @@ struct SettingsTab: View {
                 }
                 ForEach(Array(hits.enumerated()), id: \.offset) { i, h in
                     if i > 0 { Hairline() }
-                    Button { page = h.1.rawValue; search = "" } label: {
+                    Button { page = h.1.rawValue; search = ""; SettingsJump.shared.go(h.2) } label: {
                         HStack(spacing: 8) {
                             Image(systemName: h.1.icon).font(.system(size: 11, weight: .bold)).foregroundStyle(accent).frame(width: 18)
                             Text(h.0).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
@@ -522,7 +535,8 @@ struct SettingsTab: View {
     @ViewBuilder var displayTab: some View {
         section("Colours", "paintpalette.fill") { ColorsPage() }
         section("Box style", "square.on.square", reset: ["boxStyle"]) { DisplayLookPage(part: "box") }
-        section("Beside the arrow", "chevron.up.circle.fill", reset: ["barShowTimer", "barShowMusic", "barOrder"]) { displayPage }
+        section("Beside the arrow", "chevron.up.circle.fill") { displayPage }
+        section("Hints and small print", "text.bubble.fill", reset: ["showSpaceHint", "hint.artwork", "hint.links", "hint.pictures", "hintsAutoHide"]) { HintSettings() }
         section("Area names", "textformat", reset: ["labelMain", "labelPageBar", "labelUtility"]) { DisplayLookPage(part: "names") }
     }
 
@@ -554,7 +568,7 @@ struct SettingsTab: View {
         section("Start up and permissions", "power", reset: []) { general }
         section("Keyboard shortcuts", "command", reset: []) { commandsPage }
         section("About", "info.circle.fill") {
-            row("Version") { Text("v2.64").foregroundStyle(.secondary) }
+            row("Version") { Text("v2.65").foregroundStyle(.secondary) }
             aboutRow("What's new (Update Log)", "updates") { UpdateLogPage() }
             aboutRow("Master Rules (always on)", "rules") { MasterRulesPage() }
         }
@@ -595,10 +609,8 @@ struct SettingsTab: View {
 
     @ViewBuilder var general: some View {
         row("Open at login") { Toggle("", isOn: Binding(get: { LaunchAtLogin.isOn }, set: { LaunchAtLogin.set($0) })).labelsHidden() }
-        row("Accessibility (needed to switch Spaces)") {
-            if AXIsProcessTrusted() { Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
-            else { LinkButton("Allow… (if already on, switch it off and on)") { SystemModel.open("com.apple.preference.security?Privacy_Accessibility") } }
-        }
+        sectionLabel("Permissions")
+        PermissionsList()
     }
 
     @ViewBuilder var bar: some View {
@@ -616,47 +628,23 @@ struct SettingsTab: View {
         }
     }
 
-    /// Everything that shows up in the bar while something is going on.
+    /// Beside the arrow: one smart spot, nothing to set. This just shows how it picks.
     @ViewBuilder var displayPage: some View {
-        sectionLabel("Beside the arrow (only one fits)")
-        Text("When more than one is going, the one highest up shows. Click it in the bar to open its page.")
-            .font(.system(size: 10.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        let order = BarActivity.order
-        ForEach(Array(order.enumerated()), id: \.element) { i, a in
+        Text("One spot, nothing to set. It shows whatever matters right now. Click it to open its page.")
+            .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        ForEach([("timer", "A timer or stopwatch is running", "the timer"), ("music.note", "Music is playing", "the song"), ("clock", "Nothing is on", "the time")], id: \.0) { item in
             HStack(spacing: 8) {
-                Text("\(i + 1)").font(.system(size: 11, weight: .heavy, design: .rounded)).foregroundStyle(accent).frame(width: 14)
-                Image(systemName: a.icon).frame(width: 18)
-                Text(a.title).font(.system(size: 12.5, weight: .medium))
+                Image(systemName: item.0).font(.system(size: 11, weight: .bold)).foregroundStyle(accent).frame(width: 18)
+                Text(item.1).font(.system(size: 12.5, weight: .medium))
                 Spacer()
-                Button { move(a, -1) } label: { Image(systemName: "chevron.up") }.buttonStyle(.plain).disabled(i == 0).help("Show first")
-                Button { move(a, 1) } label: { Image(systemName: "chevron.down") }.buttonStyle(.plain).disabled(i == order.count - 1)
-                Toggle("", isOn: a == .timer ? $barTimer : $barMusic).labelsHidden()
+                Text(item.2).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 8).frame(height: 32)
+            .padding(.horizontal, 8).frame(height: 30)
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.05)))
-            .onDrag { NSItemProvider(object: a.rawValue as NSString) }
-            .onDrop(of: [.text], isTargeted: nil) { items in
-                items.first?.loadObject(ofClass: NSString.self) { s, _ in
-                    guard let s = s as? String, let from = BarActivity(rawValue: s) else { return }
-                    DispatchQueue.main.async { place(from, at: i) }
-                }
-                return true
-            }
         }
     }
 
-    @AppStorage("barOrder") var barOrder = "timer,music"
     @AppStorage("utilityItems") var utilityRaw = "sound,network,brightness,batteries"
-
-    func move(_ a: BarActivity, _ d: Int) {
-        var l = BarActivity.order
-        guard let i = l.firstIndex(of: a), l.indices.contains(i + d) else { return }
-        l.swapAt(i, i + d); barOrder = l.map(\.rawValue).joined(separator: ",")
-    }
-    func place(_ a: BarActivity, at j: Int) {
-        var l = BarActivity.order.filter { $0 != a }
-        l.insert(a, at: min(j, l.count)); barOrder = l.map(\.rawValue).joined(separator: ",")
-    }
 
     @AppStorage("pageTabs") var pageTabs = PanelPage.defaultTabs
 
@@ -860,6 +848,7 @@ struct SettingsTab: View {
             }.frame(minHeight: 30).contentShape(Rectangle())
             Hairline().padding(.top, 6)
         }
+        .jumpAnchor(title)
         .modifier(PageDrag(page: drag, order: $pageOrder))
     }
     @AppStorage("pageOrder") var pageOrder = ""
