@@ -679,6 +679,9 @@ struct MediaButton: View {
         let d: CGFloat = small ? (big ? 30 : 26) : (big ? 40 : 32)
         Button(action: action) {
             Image(systemName: icon).font(.system(size: small ? (big ? 12 : 11) : (big ? 16 : 14), weight: .bold))
+                // The icon swaps the instant you press (no fade riding on the press spring, which made
+                // Play/Pause look like it took a second to change).
+                .id(icon).transaction { $0.animation = nil }
                 .frame(width: d, height: d)
                 .background(Circle().fill(big ? AnyShapeStyle(.white) : AnyShapeStyle(.clear)))
                 .foregroundStyle(big ? .black : .white.opacity(0.9))

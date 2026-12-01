@@ -82,6 +82,7 @@ final class OptionDrag: ObservableObject {
         switch type {
         case .flagsChanged, .mouseMoved:
             if type == .flagsChanged, e.flags.contains(modifier), !badgeOn { refreshFullScreens() }
+            else if badgeOn, display(at: e.location) != dotsDisplay { refreshFullScreens() }
             showBadge(Prefs.bool("optionDrag") && e.flags.contains(modifier) && !inFullScreen(at: e.location), at: e.location)
             return Unmanaged.passUnretained(e)
         case .leftMouseDown:
@@ -176,6 +177,18 @@ final class OptionDrag: ObservableObject {
             BrowserMedia.log("drop at \(e.location) zone=\(zone?.id ?? "none") space=\(zone?.space ?? "-") win=\(win != nil) on=\(dbgOn) fs=\(dbgFs) screens=\(dbgScr)")
             }
             DispatchQueue.main.async { self.dropRing(into: zone?.rect); self.showZone(nil) }
+            // A full-screen window: dropped on a circle it leaves full screen and takes that spot; anywhere else it stays as it is.
+            if fromFull {
+                fromFull = false
+                let (w, p, wd) = (win, pid, wid); win = nil
+                DispatchQueue.main.async { if let z = zone, z.id != "space" { self.flyGhost(to: z.rect) } else { self.fadeGhost(.settle, after: 0) } }
+                guard let w, let zone else { return nil }
+                mover.async { [weak self] in
+                    if zone.id != "space" { Self.leaveFullScreen(w) }
+                    self?.snapDropped(zone, pid: p, wid: wd)
+                }
+                return nil
+            }
             // Into the bar, or onto the top-middle "New Space" spot: always the LAST Space on that display.
             // (Inserting between apps would make macOS re-enter every app after it, one by one.)
             let newSpace: (uuid: String, display: CGDirectDisplayID)? =
@@ -342,16 +355,17 @@ final class OptionDrag: ObservableObject {
         }
         return out
     }
+
     /// Re-reads full-screen state right now (on the drag thread): called when the drag key goes down and on every press.
     private func refreshFullScreens() {
         lock.lock(); let m = screens.first?.uuid; lock.unlock()
         let fs = Self.liveFullScreens(mainUUID: m)
         lock.lock(); fullScreens = fs; lock.unlock()
     }
-    private func isFullScreen(_ uuid: String?) -> Bool {
-        lock.lock(); let fs = fullScreens; lock.unlock()
-        return fs.contains("*") || (uuid.map { fs.contains($0.uppercased()) } ?? false)
-    }
+    /// MASTER RULE (v2.64): the drag options always show in full, full-screen apps included. A full-screen
+    /// window you drag onto a circle leaves full screen and takes that spot. (Hiding them on full-screen
+    /// Spaces made the circles "sometimes not show", e.g. over a full-screen Claude.)
+    private func isFullScreen(_ uuid: String?) -> Bool { false }
     /// True when the pointer is on a display that's showing a full-screen app.
     private func inFullScreen(at p: CGPoint) -> Bool {
         lock.lock(); let scr = screens; lock.unlock()
@@ -424,7 +438,14 @@ final class OptionDrag: ObservableObject {
     private var dotPanels: [NSPanel] = []
     private var dotPanelsByScreen: [CGDirectDisplayID: NSPanel] = [:]
     private var dotsToken = 0
-    private func showDots(_ on: Bool) {
+    /// The display the snap circles are on right now (tap thread). MASTER RULE: they show only on the display
+    /// under the pointer, and move with it when it crosses to another display.
+    private var dotsDisplay: CGDirectDisplayID = 0
+    private func display(at p: CGPoint) -> CGDirectDisplayID {
+        lock.lock(); let scr = screens; lock.unlock()
+        return scr.first { $0.cg.contains(p) }?.id ?? scr.first?.id ?? 0
+    }
+    private func showDots(_ on: Bool, on target: CGDirectDisplayID = 0) {
         dotsToken += 1; let token = dotsToken
         guard on, Prefs.bool("dragZones") else {
             // Fade out; only hide if nothing asked to show them again meanwhile (no flicker on quick taps).
@@ -445,6 +466,7 @@ final class OptionDrag: ObservableObject {
                 dotPanelsByScreen[sid] = p; dotPanels.append(p); return p
             }()
             if isFullScreen(SpacesModel.uuid(of: sc)) { p.orderOut(nil); continue }   // nothing to snap in a full-screen app
+            if target != 0, sid != target { p.alphaValue = 0; p.orderOut(nil); continue }   // only where the pointer is
             if p.frame != sc.visibleFrame { p.setFrame(sc.visibleFrame, display: true) }
             if !p.isVisible { p.alphaValue = 0 }
             p.orderFrontRegardless()
@@ -644,6 +666,16 @@ final class OptionDrag: ObservableObject {
         }
     }
 
+    /// The window being dragged is a full-screen app.
+    private var fromFull = false
+    /// Takes a window out of full screen and waits for macOS's animation to finish.
+    static func leaveFullScreen(_ w: AXUIElement) {
+        AXUIElementSetMessagingTimeout(w, 1)
+        AXUIElementSetAttributeValue(w, "AXFullScreen" as CFString, kCFBooleanFalse)
+        for _ in 0..<20 where SpaceMover.isFull(w) { Thread.sleep(forTimeInterval: 0.1) }
+        Thread.sleep(forTimeInterval: 0.7)
+    }
+
     private var ghostID: UInt32 = 0
     private var ghost: NSPanel?
     private var ghostModel: GhostModel?
@@ -743,8 +775,10 @@ final class OptionDrag: ObservableObject {
         if on {
             var o = CGPoint(x: p.x + 14, y: p.y + 10)
             _ = CGSMoveWindow(cid, badgeID, &o)
-            if !badgeOn { badgeOn = true; DispatchQueue.main.async { self.showDots(true); self.badge.orderFrontRegardless(); var o2 = o; _ = CGSMoveWindow(self.cid, self.badgeID, &o2) } }
-        } else if badgeOn { badgeOn = false; DispatchQueue.main.async { self.showDots(false); self.badge.orderOut(nil) } }
+            let d = display(at: p)
+            if !badgeOn { badgeOn = true; dotsDisplay = d; DispatchQueue.main.async { self.showDots(true, on: d); self.badge.orderFrontRegardless(); var o2 = o; _ = CGSMoveWindow(self.cid, self.badgeID, &o2) } }
+            else if d != dotsDisplay { dotsDisplay = d; DispatchQueue.main.async { self.showDots(true, on: d) } }
+        } else if badgeOn { badgeOn = false; dotsDisplay = 0; DispatchQueue.main.async { self.showDots(false); self.badge.orderOut(nil) } }
     }
 
     private func island(at p: CGPoint) -> (frame: NSRect, screen: CGDirectDisplayID, uuid: String?, model: SpacesModel)? {
@@ -782,12 +816,13 @@ final class OptionDrag: ObservableObject {
         guard let ax = (v as? [AXUIElement])?.first(where: { var n: CGWindowID = 0; _ = axWindowID($0, &n); return n == wid }) else {
             BrowserMedia.log("grab: no AX window \(wid) for pid \(pid)"); return false }
         AXUIElementSetMessagingTimeout(ax, 0.5)
-        guard !SpaceMover.isFull(ax) else { return false }
+        fromFull = SpaceMover.isFull(ax)
         self.pid = pid; self.wid = wid; win = ax
         startMouse = p; startPos = r.origin; lastOrigin = r.origin
         active = true
         DispatchQueue.main.async { self.makeGhost(r, wid: wid, pid: pid); self.showRing(at: p, pid: pid) }
         AXUIElementSetMessagingTimeout(ax, 0.25)
+        if fromFull { return true }        // already in front, and it can't be raised out of its Space
         NSRunningApplication(processIdentifier: pid)?.activate()
         AXUIElementPerformAction(ax, kAXRaiseAction as CFString)
         return true

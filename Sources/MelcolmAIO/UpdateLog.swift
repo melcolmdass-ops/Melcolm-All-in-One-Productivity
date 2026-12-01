@@ -24,6 +24,23 @@ enum UpdateLog {
 
     /// Newest first.
     static let all: [AppUpdate] = [
+        AppUpdate(version: "2.64", date: "December 1st, 2026", title: "A steady player, drag circles on the right screen, notifications that match your Mac",
+                  improvements: [
+                      "The play bar moves smoothly. It no longer jumps a second back and then a second forward while a song plays.",
+                      "Play and Pause change the instant you press them, with no fade.",
+                      "The drag circles only show on the display your pointer is on, and follow it to another display.",
+                      "The drag circles now show over full-screen apps too. Drag a full-screen app onto a circle and it leaves full screen and snaps there.",
+                  ],
+                  fixes: [
+                      "Pausing no longer flips the button back to Pause for a few seconds (the browser was still saying \"playing\").",
+                      "A song that's playing no longer goes missing from the player for up to 30 seconds when the browser is slow to answer once.",
+                      "Calendar, FaceTime and any other app you turned Off in System Settings ▸ Notifications no longer show on the Notifications page.",
+                  ],
+                  features: [
+                      "New Settings tab: Notifications. Pick Match System Settings (shows each app's On or Off exactly as your Mac has it) or Choose apps (a switch for every app).",
+                      "Sound from any other app (a video app, a site the player doesn't know) now shows on the player with the app's name and icon.",
+                  ],
+                  icons: ["play.circle.fill", "hand.draw.fill", "bell.badge.fill"], tint: blue),
         AppUpdate(version: "2.63", date: "November 29th, 2026", title: "Display & Colors: everything about how it looks, in one tab",
                   improvements: [
                       "Settings has a new tab, Display & Colors. It holds Colours, Box style, Beside the arrow (what shows on the bar: timer, music, their order) and Area names (main bar, page bar, utility bar), so everything about how it looks is in one place.",
@@ -874,9 +891,11 @@ struct MasterRule: Identifiable {
         MasterRule(icon: "hand.draw.fill", title: "Dragging is always smooth",
                    detail: "Anything you drag on the bar follows your pointer, the other apps slide aside to make room where it will land, and the bar shows the new order the moment you let go while macOS catches up. Only what has to move moves, so a swap is one quick step."),
         MasterRule(icon: "waveform", title: "If you can hear it, it shows as playing",
-                   detail: "Whenever sound is playing, its card shows the Pause button, its time keeps moving, and the bar shows the music note and wave. This holds even when the player is on another display or Space and its page stops reporting. When nothing has been playing for a few seconds, nothing shows as playing."),
-        MasterRule(icon: "circle.dashed", title: "Snap circles only on a desktop",
-                   detail: "Holding the drag key shows the dashed snap circles only on a desktop, where a window can actually be moved. Inside a full-screen app nothing appears. A maximized window on the desktop is not full screen: the circles always show over it. A window only snaps when you drop it inside a circle."),
+                   detail: "Whenever sound is playing, its card shows the Pause button, its time keeps moving, and the bar shows the music note and wave. This holds even when the player is on another display or Space and its page stops reporting. When nothing has been playing for a few seconds, nothing shows as playing. A Pause you just pressed always wins: the button stays on Play even while the browser takes a few seconds to say the sound stopped."),
+        MasterRule(icon: "slider.horizontal.below.rectangle", title: "The play bar only glides forward",
+                   detail: "The time and the red bar move smoothly with the song. They never tick a second back and then forward again. They only jump when you jump (dragging the bar) or the song changes."),
+        MasterRule(icon: "circle.dashed", title: "Snap circles show where your pointer is",
+                   detail: "Holding the drag key always shows the dashed snap circles, full-screen apps included, but only on the display your pointer is on. Move the pointer to another display and the circles move with it. Drag a full-screen app onto a circle and it leaves full screen and takes that spot. A window only snaps when you drop it inside a circle."),
         MasterRule(icon: "play.circle.fill", title: "Each player controls only itself",
                    detail: "Play, Pause, Next, Back and the play bar on a Now Playing row only ever act on the exact thing that row shows. If the app can't reach that one directly, it does nothing rather than risk starting something else."),
         MasterRule(icon: "keyboard.badge.ellipsis", title: "Setting a hotkey pauses every other shortcut",

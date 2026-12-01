@@ -336,14 +336,14 @@ struct Card<Content: View>: View {
 
 struct SettingsTab: View {
     /// The old pages: each one now a section inside a tab (their pictures live in SettingsVisuals).
-    enum Section: String, CaseIterable { case general = "General", commands = "Commands", bar = "Bar", display = "Display on bar", spaces = "Spaces", dragging = "Dragging", mouse = "Mouse", hover = "Hover bar", panel = "Pages", pageBar = "Page bar", utility = "Utility Bar", focus = "Focus Workflows", feedback = "Feedback & Pop-ups", colors = "Colors", look = "Display", rules = "Master Rules", updates = "Update Log" }
+    enum Section: String, CaseIterable { case notifications = "Notifications", general = "General", commands = "Commands", bar = "Bar", display = "Display on bar", spaces = "Spaces", dragging = "Dragging", mouse = "Mouse", hover = "Hover bar", panel = "Pages", pageBar = "Page bar", utility = "Utility Bar", focus = "Focus Workflows", feedback = "Feedback & Pop-ups", colors = "Colors", look = "Display", rules = "Master Rules", updates = "Update Log" }
     /// Seven tabs, no sub-tabs: each one scrolls, in clearly named sections.
     enum Page: String, CaseIterable {
-        case mainBar = "Main Bar", pages = "Pages", pageBar = "Page Bar", display = "Display & Colors", mouse = "Mouse & Pop-ups", dragging = "Dragging", general = "General"
+        case mainBar = "Main Bar", pages = "Pages", pageBar = "Page Bar", display = "Display & Colors", mouse = "Mouse & Pop-ups", dragging = "Dragging", notifications = "Notifications", general = "General"
         var icon: String {
             switch self {
             case .mainBar: "menubar.rectangle"; case .pages: "square.grid.2x2.fill"; case .pageBar: "rectangle.topthird.inset.filled"; case .display: "paintpalette.fill"
-            case .mouse: "cursorarrow.rays"; case .dragging: "hand.draw.fill"; case .general: "gearshape.fill"
+            case .mouse: "cursorarrow.rays"; case .dragging: "hand.draw.fill"; case .notifications: "bell.badge.fill"; case .general: "gearshape.fill"
             }
         }
         /// The picture at the top of the tab, and what it says.
@@ -355,6 +355,7 @@ struct SettingsTab: View {
             case .display: (.colors, "How it all looks: colours, box style, what shows beside the arrow, and the area names.")
             case .mouse: (.hover, "How the island reacts to the pointer, and every pop-up in one list.")
             case .dragging: (.dragging, "Hold a key and drag any window, snap it, or drop it on the bar.")
+            case .notifications: (.notifications, "Show exactly what System Settings allows, or pick the apps yourself.")
             case .general: (.general, "Start up, permissions, keyboard shortcuts, what's new, reset and quit.")
             }
         }
@@ -386,6 +387,7 @@ struct SettingsTab: View {
         ("Pop-up: focus workflow completed", .mouse), ("Pop-up: key pressed while keyboard is blocked", .mouse),
         ("Hold a key and drag any window", .dragging), ("Key to hold: Option, Shift, Control, Command", .dragging), ("Snap circles and drop spots", .dragging),
         ("Split, triple and quad view", .dragging), ("Gaps between windows", .dragging), ("Drag apps on the bar", .dragging),
+        ("Notifications: match System Settings", .notifications), ("Notifications: choose which apps show", .notifications),
         ("Open at login", .general), ("Accessibility permission", .general), ("Keyboard shortcuts (commands)", .general),
         ("Update Log: what's new", .general), ("Master Rules", .general), ("Reset all settings", .general), ("Quit Melcolm", .general),
     ]
@@ -419,7 +421,7 @@ struct SettingsTab: View {
     var body: some View {
         VStack(spacing: 10) {
             let cur = Page.from(page)
-            // Seven tabs in two rows (four, then three).
+            // Eight tabs in two rows of four.
             VStack(spacing: 4) { ForEach([Array(Page.allCases.prefix(4)), Array(Page.allCases.dropFirst(4))], id: \.first!) { row in
                 HStack(spacing: 4) {
                     ForEach(row, id: \.self) { g in
@@ -459,10 +461,11 @@ struct SettingsTab: View {
                 case .display: displayTab
                 case .mouse: mouseTab
                 case .dragging: section("Dragging", "hand.draw.fill") { DraggingSettings() }
+                case .notifications: section("Which notifications show", "bell.badge.fill", reset: ["notifMode", "notifPick"]) { NotificationSettings() }
                 case .general: generalTab
                 }
             }
-            Text("Melcolm All-in-One Productivity · v2.63").font(.system(size: 10)).foregroundStyle(.tertiary)
+            Text("Melcolm All-in-One Productivity · v2.64").font(.system(size: 10)).foregroundStyle(.tertiary)
         }
         .font(.system(size: 12))
         .toggleStyle(.switch).controlSize(.small)
@@ -551,7 +554,7 @@ struct SettingsTab: View {
         section("Start up and permissions", "power", reset: []) { general }
         section("Keyboard shortcuts", "command", reset: []) { commandsPage }
         section("About", "info.circle.fill") {
-            row("Version") { Text("v2.63").foregroundStyle(.secondary) }
+            row("Version") { Text("v2.64").foregroundStyle(.secondary) }
             aboutRow("What's new (Update Log)", "updates") { UpdateLogPage() }
             aboutRow("Master Rules (always on)", "rules") { MasterRulesPage() }
         }

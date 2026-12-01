@@ -132,17 +132,66 @@ final class NotificationsModel: ObservableObject {
 
     /// Apps you turned notifications off for in System Settings ▸ Notifications (lower-case bundle ids).
     /// "auth" is the permission mask: 4 = alerts. 0, or badge/sound only, means the app can't show notifications.
-    private func turnedOff() -> Set<String> {
+    /// Test hook: `--args -debugNotifPrefs YES` writes every app's raw settings to /tmp/melcolm-notifprefs.txt.
+    static func dumpPrefs() {
+        let pl = NSHomeDirectory() + "/Library/Group Containers/group.com.apple.usernoted/Library/Preferences/group.com.apple.usernoted.plist"
+        guard let d = FileManager.default.contents(atPath: pl),
+              let o = try? PropertyListSerialization.propertyList(from: d, options: [], format: nil) as? [String: Any] else {
+            try? "unreadable".write(toFile: "/tmp/melcolm-notifprefs.txt", atomically: true, encoding: .utf8); return }
+        var out = "keys: \(o.keys.sorted())\n"
+        for a in (o["apps"] as? [[String: Any]]) ?? [] {
+            out += a.filter { $0.key != "path" && $0.key != "src" }.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: " | ") + "\n"
+        }
+        try? out.write(toFile: "/tmp/melcolm-notifprefs.txt", atomically: true, encoding: .utf8)
+    }
+
+    /// Each app's "Allow notifications" switch in System Settings ▸ Notifications (lower-case bundle id → on).
+    /// It is bit 25 of the app's "flags". (The old check read "auth", which stays set when you switch an app off:
+    /// that is why Calendar kept showing here while it was Off in System Settings.)
+    static func systemSettings() -> [String: Bool] {
         let pl = NSHomeDirectory() + "/Library/Group Containers/group.com.apple.usernoted/Library/Preferences/group.com.apple.usernoted.plist"
         guard let d = FileManager.default.contents(atPath: pl),
               let o = try? PropertyListSerialization.propertyList(from: d, options: [], format: nil) as? [String: Any],
-              let apps = o["apps"] as? [[String: Any]] else { return [] }
-        var off = Set<String>()
+              let apps = o["apps"] as? [[String: Any]] else { return [:] }
+        var out: [String: Bool] = [:]
         for a in apps {
-            guard let id = a["bundle-id"] as? String, let auth = a["auth"] as? Int else { continue }
-            if auth & 4 == 0 { off.insert(id.lowercased()) }
+            guard let id = a["bundle-id"] as? String, let flags = (a["flags"] as? NSNumber)?.int64Value else { continue }
+            out[id.lowercased()] = flags & (1 << 25) != 0
         }
-        return off
+        return out
+    }
+
+    // MARK: Which apps show (Settings ▸ Notifications)
+
+    /// "system" = exactly what System Settings ▸ Notifications allows. "choose" = your own pick per app.
+    static var matchSystem: Bool { (Prefs.d.string(forKey: "notifMode") ?? "system") != "choose" }
+    static var picks: [String: Bool] { (Prefs.d.dictionary(forKey: "notifPick") as? [String: Bool]) ?? [:] }
+    /// Whether an app's notifications show here, given System Settings' answer for it.
+    static func shows(_ bundle: String, system: [String: Bool]) -> Bool {
+        let id = (bundle.split(separator: ":").last.map(String.init) ?? bundle).lowercased()
+        let sys = system[id] ?? true
+        return matchSystem ? sys : (picks[id] ?? sys)
+    }
+    static func setPick(_ bundle: String, _ on: Bool) {
+        var d = picks; d[bundle.lowercased()] = on
+        Prefs.d.set(d, forKey: "notifPick"); shared.reload()
+    }
+
+    struct AppSetting: Identifiable, Equatable { let bundle: String; let name: String; let systemOn: Bool; var id: String { bundle } }
+    /// Every installed app System Settings lists under Notifications, A to Z.
+    @Published var apps: [AppSetting] = []
+    func loadApps() {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let sys = Self.systemSettings()
+            var seen = Set<String>()
+            let list = sys.compactMap { id, on -> AppSetting? in
+                guard let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return nil }
+                let name = FileManager.default.displayName(atPath: u.path).replacingOccurrences(of: ".app", with: "")
+                guard seen.insert(name.lowercased()).inserted else { return nil }
+                return AppSetting(bundle: id, name: name, systemOn: on)
+            }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            DispatchQueue.main.async { if list != self.apps { self.apps = list } }
+        }
     }
 
     private func read() -> Result {
@@ -167,14 +216,14 @@ final class NotificationsModel: ObservableObject {
             while sqlite3_step(st) == SQLITE_ROW { apps[sqlite3_column_int64(st, 0)] = String(cString: sqlite3_column_text(st, 1)) }
         }
         sqlite3_finalize(st)
-        let off = turnedOff()
+        let system = Self.systemSettings()
         var out: [Item] = []
         guard sqlite3_prepare_v2(db, "SELECT rec_id, app_id, data, delivered_date FROM record ORDER BY delivered_date DESC LIMIT 200", -1, &st, nil) == SQLITE_OK else { return .ok([]) }
         defer { sqlite3_finalize(st) }
         while sqlite3_step(st) == SQLITE_ROW {
             let id = sqlite3_column_int64(st, 0)
             let bundle = apps[sqlite3_column_int64(st, 1)] ?? ""
-            if off.contains(bundle.lowercased()) { continue }
+            if !Self.shows(bundle, system: system) { continue }
             let secs = sqlite3_column_double(st, 3)
             guard let p = sqlite3_column_blob(st, 2) else { continue }
             let data = Data(bytes: p, count: Int(sqlite3_column_bytes(st, 2)))
@@ -210,6 +259,8 @@ final class NotificationsModel: ObservableObject {
 /// The Notifications tab: grouped by app, only apps that are on in System Settings ▸ Notifications.
 struct NotificationsPage: View {
     @ObservedObject private var model = NotificationsModel.shared
+    @EnvironmentObject var state: IslandState
+    @AppStorage("settingsPage") var settingsPage = ""
     private let preview = 3
 
     var body: some View {
@@ -233,10 +284,10 @@ struct NotificationsPage: View {
                 }
             } else {
                 HStack(spacing: 8) {
-                    Text(model.items.isEmpty ? "Matches your Mac's Notification settings" : "\(model.items.count) from \(model.groups.count) app\(model.groups.count == 1 ? "" : "s")")
+                    Text(model.items.isEmpty ? (NotificationsModel.matchSystem ? "Matches System Settings ▸ Notifications" : "Showing the apps you picked") : "\(model.items.count) from \(model.groups.count) app\(model.groups.count == 1 ? "" : "s")")
                         .font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                     Spacer()
-                    Button { SystemModel.open("com.apple.Notifications-Settings.extension") } label: {
+                    Button { settingsPage = SettingsTab.Page.notifications.rawValue; state.page = .settings } label: {
                         Image(systemName: "gearshape").font(.system(size: 11, weight: .semibold)).frame(width: 24, height: 24)
                             .background(Circle().fill(.white.opacity(0.1)))
                     }.buttonStyle(PressStyle()).help("Notification settings")
@@ -304,5 +355,88 @@ struct NotificationsPage: View {
         }
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(white: 0.105))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 1)))
+    }
+}
+
+/// Settings ▸ Notifications: match System Settings exactly, or pick the apps yourself.
+struct NotificationSettings: View {
+    @ObservedObject private var model = NotificationsModel.shared
+    @AppStorage("notifMode") var mode = "system"
+    @StateObject private var find = FindText()
+
+    final class FindText: ObservableObject { @Published var text = "" }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                choice("Match System Settings", "gearshape.2.fill", "system")
+                choice("Choose apps", "checklist", "choose")
+            }
+            Text(mode == "system"
+                 ? "Only apps that are On in System Settings ▸ Notifications show here. Change an app there and it changes here too."
+                 : "You pick which apps show here. Each one starts the way System Settings has it.")
+                .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                LinkButton("Open System Settings ▸ Notifications") { SystemModel.open("com.apple.Notifications-Settings.extension") }
+                Spacer()
+                if mode == "choose" {
+                    Button { Prefs.d.removeObject(forKey: "notifPick"); model.reload(); model.objectWillChange.send() } label: {
+                        Text("Copy System Settings").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
+                    }.buttonStyle(.plain).help("Set every app back to what System Settings says")
+                }
+            }
+            Hairline()
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.secondary)
+                TextField("Find an app", text: $find.text).textFieldStyle(.plain).font(.system(size: 12))
+            }
+            .padding(.horizontal, 9).frame(height: 26)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(white: 0.13)))
+            let q = find.text.lowercased()
+            let list = model.apps.filter { q.isEmpty || $0.name.lowercased().contains(q) }
+            if model.apps.isEmpty {
+                Text("Loading apps…").font(.system(size: 11.5)).foregroundStyle(.secondary).padding(.vertical, 6)
+            }
+            ForEach(list) { a in appRow(a) }
+        }
+        .onAppear { model.loadApps() }
+    }
+
+    func choice(_ title: String, _ icon: String, _ value: String) -> some View {
+        let on = mode == value
+        return Button { mode = value; model.reload() } label: {
+            HStack(spacing: 5) { Image(systemName: icon).font(.system(size: 10, weight: .bold)); Text(title).font(.system(size: 11.5, weight: .semibold)) }
+                .foregroundStyle(on ? .white : .white.opacity(0.65))
+                .frame(maxWidth: .infinity).frame(height: 30)
+                .background(Capsule().fill(on ? AnyShapeStyle(accent) : AnyShapeStyle(Color(white: 0.15))))
+                .contentShape(Capsule())
+        }.buttonStyle(PressStyle())
+    }
+
+    func appRow(_ a: NotificationsModel.AppSetting) -> some View {
+        let shown = mode == "system" ? a.systemOn : (NotificationsModel.picks[a.bundle.lowercased()] ?? a.systemOn)
+        return VStack(spacing: 0) {
+            HStack(spacing: 9) {
+                Group {
+                    if let i = NotificationsModel.icon(a.bundle) { Image(nsImage: i).resizable() } else { Image(systemName: "app.fill") }
+                }.frame(width: 20, height: 20)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(a.name).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
+                    if mode == "choose", shown != a.systemOn {
+                        Text("System Settings: \(a.systemOn ? "On" : "Off")").font(.system(size: 9.5)).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 4)
+                if mode == "system" {
+                    Text(a.systemOn ? "On" : "Off").font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(a.systemOn ? Color.green : Color.white.opacity(0.4))
+                        .padding(.horizontal, 8).frame(height: 20)
+                        .background(Capsule().fill((a.systemOn ? Color.green : Color.white).opacity(0.12)))
+                } else {
+                    Toggle("", isOn: Binding(get: { shown }, set: { NotificationsModel.setPick(a.bundle, $0); model.objectWillChange.send() })).labelsHidden()
+                }
+            }.frame(minHeight: 30)
+            Hairline().padding(.top, 4)
+        }
     }
 }

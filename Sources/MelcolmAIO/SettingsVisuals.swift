@@ -27,6 +27,7 @@ struct SettingsVisual: View {
     var title: String { page == .general ? "Main" : page.rawValue }
     var caption: String {
         switch page {
+        case .notifications: "Which apps' notifications show on the Notifications page."
         case .general: "Start at login, permissions, reset and quit."
         case .commands: "Keyboard shortcuts that work from any app."
         case .bar: "Where the island sits, how tall it is and its icon size."
@@ -82,6 +83,20 @@ struct SettingsVisual: View {
 
     @ViewBuilder var drawing: some View {
         switch page {
+        case .notifications:
+            HStack(spacing: 10) {
+                Image(systemName: "gearshape.2.fill").font(.system(size: 22)).foregroundStyle(.secondary)
+                Image(systemName: "arrow.left.arrow.right").font(.system(size: 13, weight: .bold)).foregroundStyle(accent)
+                VStack(spacing: 4) {
+                    ForEach([true, false, true], id: \.self) { on in
+                        HStack(spacing: 4) {
+                            RoundedRectangle(cornerRadius: 3).fill(on ? accent : Color(white: 0.3)).frame(width: 10, height: 10)
+                            Capsule().fill(.white.opacity(0.3)).frame(width: 34, height: 4)
+                            Capsule().fill(on ? Color.green : Color(white: 0.3)).frame(width: 16, height: 9)
+                        }
+                    }
+                }
+            }
         case .general:
             HStack(spacing: 12) {
                 Image(systemName: "power.circle.fill").font(.system(size: 26)).foregroundStyle(.green)

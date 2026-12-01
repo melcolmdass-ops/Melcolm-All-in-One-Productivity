@@ -188,15 +188,35 @@ final class NowPlayingModel: ObservableObject {
     @Published var artwork: NSImage?
     var onTrackChange: ((String, String) -> Void)?
     private var artURL = ""
+    private var lastTick = Date()
+    private static let logTicks = UserDefaults.standard.bool(forKey: "debugTicks")
+
+    /// MASTER RULE: the play bar only ever glides forward. The page's own time is read in whole seconds and a
+    /// little late, so a fresh read within 2.5 s of where the bar already is gets ignored (that was the
+    /// "one second back, one second forward" stutter). A real jump (you seeked, a new song) still lands at once.
+    static func smooth(_ old: Double, _ new: Double, playing: Bool) -> Double {
+        guard playing, old > 0 else { return new }
+        return abs(new - old) < 2.5 ? old : new
+    }
+    /// Keeps each card's bar where it was when the new read is only a little off (same tab, same song).
+    private func keepSmooth(_ l: inout [BrowserMedia.Result], from old: [BrowserMedia.Result]) {
+        for i in l.indices {
+            guard let o = old.first(where: { $0.id == l[i].id }), o.title == l[i].title, o.duration > 0, l[i].duration > 0 else { continue }
+            l[i].position = Self.smooth(o.position, l[i].position, playing: isPlaying(l[i]))
+        }
+    }
 
     init() {
-        // Move the progress bar smoothly between the 3-second refreshes.
-        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+        // Move the progress bar smoothly between the 3-second refreshes, by the real time that passed
+        // (a late timer used to add a flat second, so the bar drifted and then jumped back).
+        Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             guard let self else { return }
-            if playing, duration > 0 { position = min(duration, position + 1) }
-            for i in others.indices where others[i].playing && others[i].duration > 0 {
-                others[i].position = min(others[i].duration, others[i].position + 1)
+            let now = Date(), dt = min(2, now.timeIntervalSince(lastTick)); lastTick = now
+            if playing, duration > 0 { position = min(duration, position + dt) }
+            for i in others.indices where isPlaying(others[i]) && others[i].duration > 0 {
+                others[i].position = min(others[i].duration, others[i].position + dt)
             }
+            if Self.logTicks { BrowserMedia.log("tick main=\(String(format: "%.1f", position)) cards=\(others.map { String(format: "%.1f", $0.position) })") }
         }
     }
 
@@ -217,6 +237,7 @@ final class NowPlayingModel: ObservableObject {
         if refreshScripts() {
             var l = BrowserMedia.scan(); for i in l.indices { fillFromVideo(&l[i]); applyAX(&l[i]) }
             enforceSound(&l)
+            keepSmooth(&l, from: others)
             others = l.sorted { $0.id < $1.id }; probeAX(l); return
         }
         // AppleScript has to run on the main thread; the scan is a few milliseconds.
@@ -225,12 +246,27 @@ final class NowPlayingModel: ObservableObject {
         probeAX(list)
         for i in list.indices where !list[i].knownState || held(list[i].id) { if let f = forced[list[i].id] { list[i].playing = f } }
         enforceSound(&list)
+        keepSmooth(&list, from: others)
         let main = list.first(where: { forced[$0.id] ?? $0.playing }) ?? list.first
         mainID = main?.id ?? ""
         others = list.sorted { $0.id < $1.id }            // fixed order, so cards never swap places
         jsHint = list.contains { $0.needsJS }
+        if main == nil, soundOnly() { return }
         applyBrowser(main)
         jsHint = list.contains { $0.needsJS }
+    }
+
+    /// Something is making sound but it isn't a tab or player we know (another site, a video app, a game):
+    /// still show it, named after the app, with Play/Pause on the keyboard media key.
+    private func soundOnly() -> Bool {
+        guard let pid = BrowserMedia.anyAudioProcess(), let a = NSRunningApplication(processIdentifier: pid) else {
+            if app.hasPrefix("sound:") { title = ""; artist = ""; app = ""; playing = false; artwork = nil; duration = 0 }
+            return false
+        }
+        let name = a.localizedName ?? "An app"
+        if app != "sound:\(name)" { title = name; artist = "Playing sound"; app = "sound:\(name)"; duration = 0; position = 0; artwork = a.icon; artURL = "" }
+        playing = true
+        return true
     }
 
     /// The play bar and buttons read from the page's accessibility tree (works with Chrome's
@@ -272,11 +308,14 @@ final class NowPlayingModel: ObservableObject {
                     // Same spot as last time? Keep the time it was first seen there (to spot a frozen read).
                     if let old = self.axSince[id], abs(old.pos - f.pos) < 0.5 { } else { self.axSince[id] = (f.pos, now) }
                 }
-                for i in self.others.indices { self.applyAX(&self.others[i]) }
-                self.enforceSound(&self.others)
+                var l = self.others
+                for i in l.indices { self.applyAX(&l[i]) }
+                self.enforceSound(&l)
+                self.keepSmooth(&l, from: self.others)
+                self.others = l
                 if let m = self.mainResult, self.app == "Browser", out[m.id] != nil {
                     if !self.held(m.id) { self.playing = m.playing }
-                    if m.duration > 0 { self.position = m.position; self.duration = m.duration }
+                    if m.duration > 0 { self.position = Self.smooth(self.position, m.position, playing: self.playing); self.duration = m.duration }
                 }
                 // Not there yet: look again soon, but only a few times per song. (This used to repeat every 0.5 s
                 // forever when a player never reports its length, e.g. a paused YouTube Music tab.)
@@ -307,12 +346,18 @@ final class NowPlayingModel: ObservableObject {
             for i in l.indices where l[i].playing && !held(l[i].id) { l[i].playing = false }
             return
         }
+        // A pause you just pressed stays paused, even while the browser still reports sound.
+        for i in l.indices where forced[l[i].id] == false && Date().timeIntervalSince(pressedAt[l[i].id] ?? .distantPast) < 10 && !l[i].knownState {
+            l[i].playing = false
+        }
         guard !l.isEmpty, !l.contains(where: { $0.playing }) else { return }
         // The one making the sound: a song page (YouTube Music shows the song in its title only while
         // it plays), else the main card, else the first.
         let pick = l.firstIndex { !$0.generic && !$0.videoID.isEmpty } ?? l.firstIndex { $0.id == mainID } ?? 0
         let id = l[pick].id
-        if held(id), forced[id] == false { return }       // you just paused it
+        // You paused it: the browser keeps its "playing audio" flag for a few seconds after the sound stops,
+        // which used to flip the button back to Pause. A pause you pressed wins for 10 s unless the page says otherwise.
+        if forced[id] == false, Date().timeIntervalSince(pressedAt[id] ?? .distantPast) < 10 { return }
         l[pick].playing = true
         if let s = axSince[id], l[pick].duration > 0 {
             l[pick].position = min(l[pick].duration, s.pos + Date().timeIntervalSince(s.since))
@@ -478,7 +523,7 @@ final class NowPlayingModel: ObservableObject {
         else if let d = lengths[key] { m.duration = d }   // same track as before: the bar shows at once
         let changed = m.title != title
         title = m.title; artist = m.artist; app = "Browser"; playing = m.playing
-        position = m.position; duration = m.duration
+        position = changed ? m.position : Self.smooth(position, m.position, playing: m.playing); duration = m.duration
         jsHint = m.needsJS
         if !m.artwork.isEmpty { loadArt(m.artwork) } else if changed { artwork = nil; artURL = "" }
         if changed { onTrackChange?(title, artist) }
@@ -527,7 +572,8 @@ final class NowPlayingModel: ObservableObject {
                 func at(_ i: Int) -> String { p.count > i ? p[i] : "" }
                 let changed = at(0) != title
                 title = at(0); artist = at(1); playing = at(2) == "playing"; app = player
-                position = Double(at(3).replacingOccurrences(of: ",", with: ".")) ?? 0
+                let read = Double(at(3).replacingOccurrences(of: ",", with: ".")) ?? 0
+                position = changed ? read : Self.smooth(position, read, playing: playing)
                 duration = Double(at(4).replacingOccurrences(of: ",", with: ".")) ?? 0
                 loadArt(at(5))
                 if changed, !title.isEmpty { onTrackChange?(title, artist) }
@@ -591,6 +637,7 @@ final class TimerModel: ObservableObject {
     private var tick: Timer?
     var onFinish: (() -> Void)?
     private var lastTick = Date()
+    private static let logTicks = UserDefaults.standard.bool(forKey: "debugTicks")
 
     var isActive: Bool { running || remaining > 0 || elapsed > 0 }
     var display: String { Self.format(mode == .timer ? remaining : elapsed) }
@@ -844,6 +891,21 @@ enum BrowserMedia {
         return nil
     }
 
+    /// Any app (not just a browser) holding a "Playing audio" assertion, skipping macOS's own audio helpers.
+    static func anyAudioProcess() -> pid_t? {
+        var raw: Unmanaged<CFDictionary>?
+        guard IOPMCopyAssertionsByProcess(&raw) == kIOReturnSuccess, let d = raw?.takeRetainedValue() as? [NSNumber: [[String: Any]]] else { return nil }
+        let me = ProcessInfo.processInfo.processIdentifier
+        for (pid, list) in d where list.contains(where: { ($0["AssertName"] as? String) == "Playing audio" }) {
+            let p = pid_t(truncating: pid)
+            guard p != me, let a = NSRunningApplication(processIdentifier: p), a.activationPolicy == .regular,
+                  !(a.bundleIdentifier ?? "").hasPrefix("com.apple.") || a.bundleIdentifier == "com.apple.Safari" || a.bundleIdentifier == "com.apple.QuickTimePlayerX" || a.bundleIdentifier == "com.apple.TV" || a.bundleIdentifier == "com.apple.podcasts"
+            else { continue }
+            return p
+        }
+        return nil
+    }
+
     static func focusPlayingBrowser() {
         if let pid = audioPlayingProcess() { NSRunningApplication(processIdentifier: pid)?.activate() }
     }
@@ -1053,7 +1115,9 @@ enum BackgroundScript {
         lock.lock()
         let r = results[key], busy = running.contains(key), old = stale.contains(key)
         // A script that failed (e.g. the browser's JavaScript setting is off) is only retried every 30 s.
-        let wait: TimeInterval = r != nil && r?.text == nil ? 30 : 2.5
+        // (Only page-JavaScript scripts: a tab list that failed once is asked again right away, or a song that is
+        // playing could stay missing from the player for half a minute.)
+        let wait: TimeInterval = r != nil && r?.text == nil && key.hasPrefix("js.") ? 30 : 2.5
         let due = !busy && (old || Date().timeIntervalSince(r?.at ?? .distantPast) > wait)
         if due { running.insert(key); stale.remove(key) }
         lock.unlock()

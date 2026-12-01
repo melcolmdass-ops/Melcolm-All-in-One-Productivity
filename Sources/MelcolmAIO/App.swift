@@ -194,6 +194,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Fresh answers from the background AppleScript (browser tabs, Spotify, Music) update the music right away.
         BackgroundScript.onUpdate = { [weak self] in self?.playing.refresh() }
+        if UserDefaults.standard.bool(forKey: "debugNotifPrefs") { DispatchQueue.global().async { NotificationsModel.dumpPrefs() } }
         playing.refresh()
         // For testing: `--args -debugPressTest YES -debugLog YES` presses Play/Pause once, then again to put it back.
         if UserDefaults.standard.bool(forKey: "debugPressTest") {
