@@ -835,6 +835,7 @@ final class Island: NSObject {
                 guard let self, state.expanded else { return }
                 sound.refresh(); system.refresh(); playing.refresh()
             }
+            if let m = clickMonitor { NSEvent.removeMonitor(m) }   // never leave an old one listening
             clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
                 guard let self, Prefs.bool("closeOnClickOutside"), !panel.frame.contains(NSEvent.mouseLocation) else { return }
                 setExpanded(false)

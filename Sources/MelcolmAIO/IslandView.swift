@@ -1039,7 +1039,7 @@ final class HotkeyRecorder: ObservableObject {
             guard let self else { return e }
             if e.keyCode == 53 { self.stop(); return nil }                      // Esc cancels
             let f = e.modifierFlags.intersection([.command, .option, .control, .shift])
-            let isFn = [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111].contains(Int(e.keyCode))
+            let isFn = [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90].contains(Int(e.keyCode))
             guard !f.isEmpty || isFn else { NSSound.beep(); return nil }        // a plain letter would break typing
             let h = Hotkeys.Custom(code: UInt32(e.keyCode), mods: Hotkeys.carbon(f),
                                    label: Hotkeys.label(code: UInt32(e.keyCode), flags: f, chars: e.charactersIgnoringModifiers))
@@ -1049,10 +1049,12 @@ final class HotkeyRecorder: ObservableObject {
         }
     }
     func stop() {
+        // Only the row that was recording may turn the hotkeys back on (every row owns a recorder, and they all call stop() when they go away).
+        let was = recording
         recording = false
         for m in [monitor, clickMonitor, globalClick] { if let m { NSEvent.removeMonitor(m) } }
         monitor = nil; clickMonitor = nil; globalClick = nil
-        Hotkeys.setPaused(false)
+        if was { Hotkeys.setPaused(false) }
     }
     deinit { stop() }
 }
