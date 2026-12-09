@@ -643,10 +643,10 @@ final class TimerModel: ObservableObject {
     var display: String { Self.format(mode == .timer ? remaining : elapsed) }
 
     func start(minutes: Double) {
-        mode = .timer; remaining = minutes * 60; finished = false; resume()
+        mode = .timer; remaining = minutes * 60; elapsed = 0; finished = false; resume()
     }
 
-    func startStopwatch() { mode = .stopwatch; elapsed = 0; resume() }
+    func startStopwatch() { mode = .stopwatch; elapsed = 0; remaining = 0; finished = false; resume() }
 
     func resume() {
         running = true; lastTick = Date()
