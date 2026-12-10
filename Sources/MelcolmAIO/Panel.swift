@@ -124,6 +124,7 @@ struct PanelView: View {
     @AppStorage("pageTabs") var pageTabsRaw = PanelPage.defaultTabs
     @AppStorage("labelPageBar") var labelPageBar = true
     @AppStorage("labelUtility") var labelUtility = true
+    @AppStorage("reduceMotion") var reduceMotion = false
     @AppStorage("utilityItems") var utilityRaw = "sound,network,brightness,batteries"
 
     var body: some View {
@@ -169,7 +170,7 @@ struct PanelView: View {
                 .transition(.opacity.combined(with: .move(edge: .trailing)))
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: state.page)
+        .animation(reduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .easeInOut(duration: 0.2), value: state.page)
         .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Band.page)
@@ -206,10 +207,19 @@ struct PanelView: View {
             }
             .padding(.horizontal, 18)     // the first and last page have room, so nothing is cut at rest
         }
+        // Keyboard: click the bar, then ← → move between pages.
+        .focusable().focusEffectDisabled()
+        .onKeyPress(.leftArrow) { stepTab(-1); return .handled }
+        .onKeyPress(.rightArrow) { stepTab(1); return .handled }
         // No hard edge: pages that run off a side fade out softly instead of being sliced.
         .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.045),
                                      .init(color: .black, location: 0.955), .init(color: .clear, location: 1)],
                              startPoint: .leading, endPoint: .trailing))
+    }
+    func stepTab(_ d: Int) {
+        let all = [PanelPage.home] + PanelPage.tabs(pageTabsRaw)
+        guard let i = all.firstIndex(of: state.page) else { return }
+        state.page = all[min(all.count - 1, max(0, i + d))]
     }
     func tab(_ title: String, _ icon: String, _ page: PanelPage, badge: Int = 0) -> some View {
         let on = state.page == page

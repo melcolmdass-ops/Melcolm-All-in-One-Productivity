@@ -561,8 +561,8 @@ struct SettingsTab: View {
     }
 
     @ViewBuilder var mouseTab: some View {
-        section("Mouse", "cursorarrow", reset: ["hoverToOpen", "scrollSwitches", "closeOnClickOutside"]) { mouse }
-        section("Hover bar", "rectangle.bottomhalf.inset.filled", reset: ["hoverPeek", "hoverBarMode"]) { hoverPage }
+        section("Mouse", "cursorarrow", reset: ["hoverToOpen", "scrollSwitches", "closeOnClickOutside", "reduceMotion"]) { mouse }
+        section("Hover bar", "rectangle.bottomhalf.inset.filled", reset: ["hoverPeek", "hoverBarMode", "pinnedPlayers"]) { hoverPage }
         section("Pop-ups", "bubble.left.fill", reset: ["liveActivities", "popSong", "popOutput", "popTimer", "popCharge", "popBattery", "popFocus", "popSpace", "focusDonePopup", "keyBlockPopup"]) {
             popupsPage
             Hairline().padding(.vertical, 4)
@@ -750,8 +750,10 @@ struct SettingsTab: View {
         row("Open the whole panel on hover") { Toggle("", isOn: $hoverOpen).labelsHidden() }
         row("Scroll on the island to change Space") { Toggle("", isOn: $scrollSwitch).labelsHidden() }
         row("Close when clicking elsewhere") { Toggle("", isOn: $closeOutside).labelsHidden() }
+        row("Reduce motion (no page sliding)") { Toggle("", isOn: $reduceMotionPref).labelsHidden() }
     }
 
+    @AppStorage("reduceMotion") var reduceMotionPref = false
     @AppStorage("hoverBarMode") var hoverMode = "smart"
     @AppStorage("popSong") var popSong = true
     @AppStorage("popOutput") var popOutput = true
@@ -761,6 +763,7 @@ struct SettingsTab: View {
     @AppStorage("popFocus") var popFocus = true
     @AppStorage("popSpace") var popSpace = false
     @AppStorage("shortcuts") var shortcutsRaw = ""
+    @AppStorage("pinnedPlayers") var pinnedPlayers = ""
     @AppStorage("draftShortcutName") var newName = ""
     @AppStorage("draftShortcutTarget") var newTarget = ""
 
@@ -778,6 +781,9 @@ struct SettingsTab: View {
             }.labelsHidden().frame(width: 200)
         }
         Text(hoverHelp).font(.system(size: 10.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        row("Favourite players (shown first)") {
+            TextField("e.g. Spotify, Chrome", text: $pinnedPlayers).textFieldStyle(.roundedBorder).frame(width: 200)
+        }
         if hoverMode == "shortcuts" {
             sectionLabel("Shortcuts")
             let items = Shortcut.parse(shortcutsRaw)
