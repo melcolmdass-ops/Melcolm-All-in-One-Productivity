@@ -13,8 +13,8 @@ struct IslandView: View {
     @AppStorage("colRev") var colRev = 0
     @AppStorage("labelMain") var labelMain = true
     @AppStorage("appearance") var appearance = "dark"
-    @State var systemLight = Appearance.systemIsLight
-    var light: Bool { appearance == "system" && systemLight }
+    @ObservedObject var sysTheme = SystemTheme.shared
+    var light: Bool { appearance == "system" && sysTheme.light }
     let toggle: () -> Void
     let hover: (Bool) -> Void
     var openPage: (PanelPage) -> Void = { _ in }
@@ -74,7 +74,7 @@ struct IslandView: View {
         .focusEffectDisabled()
         .preferredColorScheme(.dark)
         .onReceive(DistributedNotificationCenter.default().publisher(for: Notification.Name("AppleInterfaceThemeChangedNotification"))) { _ in
-            DispatchQueue.main.async { systemLight = Appearance.systemIsLight }
+            DispatchQueue.main.async { SystemTheme.shared.light = Appearance.systemIsLight }
         }
     }
 }
@@ -1361,4 +1361,10 @@ extension View {
                 .onChange(of: p.frame(in: .global)) { _, f in SpaceDragModel.shared.frames[key] = f }
         })
     }
+}
+
+/// Holds the system light/dark state (no @State: the command-line tools cannot build SwiftUI macros).
+final class SystemTheme: ObservableObject {
+    static let shared = SystemTheme()
+    @Published var light = Appearance.systemIsLight
 }
