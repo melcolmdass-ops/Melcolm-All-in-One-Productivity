@@ -707,7 +707,7 @@ final class Island: NSObject {
         peekToken += 1; let token = peekToken
         state.peek = p
         quickPeekLayout()
-        withAnimation(.spring(response: 0.2, dampingFraction: 0.9)) { objectWillChangeIsland() }
+        withAnimation(.spring(response: 0.11, dampingFraction: 1)) { objectWillChangeIsland() }
         guard seconds > 0 else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
             guard let self, peekToken == token, !hoverPeek else { return }

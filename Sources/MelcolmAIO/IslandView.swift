@@ -39,6 +39,8 @@ struct IslandView: View {
                 HStack(spacing: 0) {
                     PanelView().frame(width: w - IslandState.volumeStrip)
                     VolumeStrip().frame(width: IslandState.volumeStrip)
+                        .background(Color(white: 0.02))
+                        .overlay(alignment: .leading) { BarColor.outline.color.opacity(0.85).frame(width: 1) }   // closes the strip on its left, like the divider lines
                 }
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.35, anchor: .top)),
                                             removal: .opacity.combined(with: .scale(scale: 0.5, anchor: .top))))
@@ -49,17 +51,19 @@ struct IslandView: View {
         }
         .frame(width: w, height: h, alignment: .top)
         .background(
-            ZStack {
-                shape.fill(Color.black)
-                let _ = colRev
-                // Resting anywhere on the island makes its outline glow brighter.
-                shape.strokeBorder(BarColor.outline.color.opacity(hoverIsland ? 1 : 0.85), lineWidth: hoverIsland ? 2.2 : 1.6)
-                    .neon(BarColor.outline.color, hoverIsland ? 1 : 0.4)
-                    .flash(.outline)
-                    .animation(.easeOut(duration: 0.18), value: hoverIsland)
-            }
-            .shadow(color: .black.opacity(state.expanded ? 0.6 : 0), radius: 22, y: 10)
+            shape.fill(Color.black)
+                .shadow(color: .black.opacity(state.expanded ? 0.6 : 0), radius: 22, y: 10)
         )
+        // The outline is drawn ABOVE the panel's areas, so their backgrounds never cover it (the left and bottom edges used to vanish).
+        .overlay {
+            let _ = colRev
+            // Resting anywhere on the island makes its outline glow brighter.
+            shape.strokeBorder(BarColor.outline.color.opacity(hoverIsland ? 1 : 0.9), lineWidth: hoverIsland ? 2.2 : 1.6)
+                .neon(BarColor.outline.color, hoverIsland ? 1 : 0.4)
+                .flash(.outline)
+                .animation(.easeOut(duration: 0.1), value: hoverIsland)
+                .allowsHitTesting(false)
+        }
         .clipShape(shape)
         .onHover { inside in HoverModel.shared.island = inside; hover(inside) }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -984,16 +988,18 @@ struct VolumeStrip: View {
             }.buttonStyle(PressStyle()).help("Mute")
             GeometryReader { g in
                 ZStack(alignment: .bottom) {
-                    Capsule().fill(.white.opacity(0.14))
+                    Capsule().fill(.white.opacity(0.10))
                     Capsule().fill(sound.muted ? AnyShapeStyle(Color.gray) : AnyShapeStyle(accentGradient))
                         .frame(height: max(9, g.size.height * (sound.muted ? 0 : sound.volume)))
                 }
+                .clipShape(Capsule())
+                .overlay(Capsule().strokeBorder(BarColor.outline.color.opacity(0.9), lineWidth: 1.2))   // clear start and end, all four sides
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0).onChanged { v in
                     guard g.size.height > 1 else { return }
                     sound.setVolume(min(1, max(0, 1 - v.location.y / g.size.height)))
                 })
-            }.frame(width: 10)
+            }.frame(width: 12)
             Text("\(Int((sound.volume * 100).rounded()))").font(.system(size: 8.5, weight: .bold).monospacedDigit()).foregroundStyle(.secondary)
         }
         .padding(.vertical, 12).frame(maxHeight: .infinity)
