@@ -544,9 +544,10 @@ final class NowPlayingModel: ObservableObject {
         if let i = others.firstIndex(where: { $0.id == r.id }) { others[i].position = t }
         if mainID == r.id { position = t }
         if var f = ax[r.id] { f.found.pos = t; f.at = Date(); ax[r.id] = f }
-        if BrowserMedia.seek(r, to: t) { seekBlocked = false; return }
         let slider = ax[r.id]?.found.slider
+        // Every way of jumping talks to the browser, so all of it runs in the background; the bar already moved.
         browserQueue.async { [weak self] in
+            if BrowserMedia.seek(r, to: t) { DispatchQueue.main.async { self?.seekBlocked = false }; return }
             // No JavaScript needed: the page's slider first, then reopen the same video at that time.
             let ok = WebAX.seek(slider, to: t) || BrowserMedia.seekByURL(r, to: t)
             DispatchQueue.main.async { self?.seekBlocked = false; if !ok { BrowserMedia.log("seek \(r.id): every way failed") } }
@@ -571,7 +572,7 @@ final class NowPlayingModel: ObservableObject {
                                   : (BrowserMedia.skip(r, forward: forward) || WebAX.press(b)))
             if !done && count <= 1 { Self.mediaKey(forward ? 17 : 18) }
         }
-        later()
+        laterSkip()
     }
 
     private func applyBrowser(_ found: BrowserMedia.Result?) {
@@ -663,8 +664,8 @@ final class NowPlayingModel: ObservableObject {
         if app == "Browser", let r = mainResult { toggle(r); return }
         Self.mediaKey(16); playing.toggle(); later()
     }
-    func next() { if app == "Browser", let r = mainResult { skip(r, forward: true) } else { Self.mediaKey(17); playing = true; position = 0; later() } }
-    func previous() { if app == "Browser", let r = mainResult { skip(r, forward: false) } else { Self.mediaKey(18); playing = true; position = 0; later() } }
+    func next() { if app == "Browser", let r = mainResult { skip(r, forward: true) } else { Self.mediaKey(17); playing = true; position = 0; laterSkip() } }
+    func previous() { if app == "Browser", let r = mainResult { skip(r, forward: false) } else { Self.mediaKey(18); playing = true; position = 0; laterSkip() } }
     func openApp() {
         openedOutside()
         if app == "Browser" { if let r = mainResult { BrowserMedia.show(r) } else { BrowserMedia.focusPlayingBrowser() }; return }
@@ -702,17 +703,32 @@ final class NowPlayingModel: ObservableObject {
     var anyPlaying: Bool { playing || others.contains { isPlaying($0) } }
 
     private var lastAction = Date.distantPast
-    /// After a press (play, next, back) look again several times in the first seconds, so the new song or state
-    /// shows the moment the player has it, instead of waiting for the slow 3-second refresh.
+    /// After play/pause: one look a moment later. (A refresh reads the browser on the main thread, so it must
+    /// never run right after a press, or the buttons freeze while it works.)
     private func later() {
         lastAction = Date()
-        axRetries = 0
-        for (i, t) in [0.08, 0.2, 0.4, 0.7, 1.1, 1.7, 2.6].enumerated() {
-            DispatchQueue.main.asyncAfter(deadline: .now() + t) {
-                if i < 4 { BackgroundScript.expire(prefix: "player.") }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { BackgroundScript.expire(prefix: "player."); self.refresh() }
+    }
+    /// After next/back: look again soon and keep looking for a few seconds, so the new song's name and time show as
+    /// soon as the player has them. Each look waits for the last to finish and leaves a gap of three times as long as it took,
+    /// so a slow read can never keep the main thread (and the buttons) busy.
+    private var skipLooks = 0
+    private func laterSkip() {
+        lastAction = Date(); axRetries = 0
+        let first = skipLooks == 0
+        skipLooks = 6
+        guard first else { return }
+        func look(after delay: Double) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self, self.skipLooks > 0 else { self?.skipLooks = 0; return }
+                self.skipLooks -= 1
+                let t0 = Date()
+                BackgroundScript.expire(prefix: "player.")
                 self.refresh()
+                look(after: max(0.3, 3 * Date().timeIntervalSince(t0)))
             }
         }
+        look(after: 0.2)
     }
 
     private static func mediaKey(_ key: Int32) {

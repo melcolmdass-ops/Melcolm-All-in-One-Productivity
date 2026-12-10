@@ -24,6 +24,15 @@ enum UpdateLog {
 
     /// Newest first.
     static let all: [AppUpdate] = [
+        AppUpdate(version: "2.69", date: "December 10th, 2026", title: "Hover bar buttons are instant again",
+                  improvements: [],
+                  fixes: [
+                      "The hover bar buttons no longer lag for 2 to 3 seconds after you press play or pause (the extra re-reads added in 2.68 were blocking the bar).",
+                      "Next and back show the new song and time soon after, and the re-reads now wait for each other, so they can never freeze a click.",
+                      "Dragging the play bar to jump no longer waits for the browser: the bar moves first, the player follows.",
+                  ],
+                  features: [],
+                  icons: ["pause.fill", "bolt.fill"], tint: green),
         AppUpdate(version: "2.68", date: "December 10th, 2026", title: "Instant player: the hover bar answers the moment you press",
                   improvements: [
                       "Next, back and play/pause on the hover bar now show at once: the button flips, the time goes back to the start, and the new song's name appears as soon as the player has it (it used to take a few seconds).",
