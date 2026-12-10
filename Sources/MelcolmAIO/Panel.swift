@@ -137,6 +137,10 @@ struct PanelView: View {
                 HStack(spacing: 10) {
                     if labelPageBar { BandCaption(text: "Page bar", icon: "square.grid.2x2.fill", color: Band.pageBarText).fixedSize().padding(.leading, 4) }
                     if !state.byHover && showHint && Hint.space.visible { SpaceHintBox(onChange: nil, slim: true).onDisappear { Hint.space.markSeen() } } else { Spacer(minLength: 0) }
+                    Button { NotificationCenter.default.post(name: .melcolmClosePanel, object: nil) } label: {
+                        Image(systemName: "xmark").font(.system(size: 9, weight: .heavy))
+                            .frame(width: 20, height: 20).background(Circle().fill(.white.opacity(0.1))).contentShape(Circle())
+                    }.buttonStyle(PressStyle()).foregroundStyle(.white.opacity(0.7)).help("Close (Esc, or click outside)")
                 }
                     .padding(.horizontal, 18)
                 // Row 2: the page buttons, edge to edge, fading softly where they run off the sides.
@@ -427,6 +431,7 @@ struct SoundPage: View {
                       value: Binding(get: { sound.volume }, set: { sound.setVolume($0) }), tap: sound.toggleMute)
             sectionLabel("OUTPUT")
             DeviceList(devices: sound.devices, current: sound.currentDevice, pick: sound.select)
+            HistoryCharts(showVolume: true)
             SettingsLink(title: "Sound Settings", pane: "com.apple.Sound-Settings.extension")
         }
     }
@@ -593,6 +598,7 @@ struct PlayerRow: View {
                         else if let icon { Image(nsImage: icon).resizable().padding(6) }
                         else { Image(systemName: "music.note").font(.system(size: 16, weight: .semibold)).foregroundStyle(accent) }
                     }
+                    .modifier(KeepColors())
                     .frame(width: 46, height: 46).background(Color(white: 0.16))
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .contentShape(Rectangle())
@@ -863,6 +869,7 @@ struct BatteriesPage: View {
         CompactStack {
             BatteriesBar()
             LowPowerRow()
+            HistoryCharts(showVolume: false)
             SettingsLink(title: "Battery Settings", pane: "com.apple.Battery-Settings.extension")
         }
     }
