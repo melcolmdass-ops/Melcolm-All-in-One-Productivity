@@ -28,8 +28,19 @@ final class SoundModel: ObservableObject {
 
     var onDeviceChange: ((String) -> Void)?
 
+    /// Volume, mute and the device lists follow changes made anywhere else (keyboard keys, Control Center, plugging in AirPods).
+    func refreshLive() {
+        let out = Self.defaultDevice(input: false), inp = Self.defaultDevice(input: true)
+        if out != currentDevice || inp != currentInput || Self.devices(Self.out).count != devices.count || Self.devices(Self.inp).count != inputs.count { refresh(); return }
+        if let v = Self.getVolume(out, Self.out), abs(Double(v) - volume) > 0.005 { volume = Double(v) }
+        let m = Self.getMute(out, Self.out); if m != muted { muted = m }
+        if let v = Self.getVolume(inp, Self.inp), abs(Double(v) - inputVolume) > 0.005 { inputVolume = Double(v) }
+        let im = Self.getMute(inp, Self.inp); if im != inputMuted { inputMuted = im }
+    }
+
     init() {
         refresh()
+        Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in self?.refreshLive() }
         var a = Self.addr(kAudioHardwarePropertyDefaultOutputDevice)
         AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &a, .main) { [weak self] _, _ in
             guard let self else { return }
@@ -235,17 +246,23 @@ final class NowPlayingModel: ObservableObject {
     /// web app (Chrome, Safari, Brave, Edge, Arc) such as YouTube Music.
     func refresh() {
         if refreshScripts() {
-            var l = BrowserMedia.scan(); for i in l.indices { fillFromVideo(&l[i]); applyAX(&l[i]) }
+            // Spotify / Music are the main row here; every other player (browser tab or desktop app) gets a card.
+            let mainBundle = app == "Spotify" ? "com.spotify.client" : app == "Music" ? "com.apple.Music" : ""
+            var l = BrowserMedia.scan() + NativeMedia.scan(excluding: [mainBundle])
+            for i in l.indices { fillFromVideo(&l[i]); applyAX(&l[i]) }
             enforceSound(&l)
             keepSmooth(&l, from: others)
-            others = l.sorted { $0.id < $1.id }; probeAX(l); return
+            probeAX(l)
+            l = NativeMedia.keep(l) { self.isPlaying($0) }
+            others = l.sorted { $0.id < $1.id }; return
         }
         // AppleScript has to run on the main thread; the scan is a few milliseconds.
-        var list = BrowserMedia.scan()
+        var list = BrowserMedia.scan() + NativeMedia.scan(excluding: [])
         for i in list.indices { fillFromVideo(&list[i]); applyAX(&list[i]) }
         probeAX(list)
         for i in list.indices where !list[i].knownState || held(list[i].id) { if let f = forced[list[i].id] { list[i].playing = f } }
         enforceSound(&list)
+        list = NativeMedia.keep(list) { self.isPlaying($0) }
         keepSmooth(&list, from: others)
         let main = list.first(where: { forced[$0.id] ?? $0.playing }) ?? list.first
         mainID = main?.id ?? ""
@@ -343,17 +360,18 @@ final class NowPlayingModel: ObservableObject {
     func enforceSound(_ l: inout [BrowserMedia.Result]) {
         let audible = BrowserMedia.audibleNow()
         if !audible {
-            for i in l.indices where l[i].playing && !held(l[i].id) { l[i].playing = false }
+            for i in l.indices where l[i].playing && !l[i].isNative && !held(l[i].id) { l[i].playing = false }
             return
         }
         // A pause you just pressed stays paused, even while the browser still reports sound.
-        for i in l.indices where forced[l[i].id] == false && Date().timeIntervalSince(pressedAt[l[i].id] ?? .distantPast) < 10 && !l[i].knownState {
+        for i in l.indices where !l[i].isNative && forced[l[i].id] == false && Date().timeIntervalSince(pressedAt[l[i].id] ?? .distantPast) < 10 && !l[i].knownState {
             l[i].playing = false
         }
         guard !l.isEmpty, !l.contains(where: { $0.playing }) else { return }
         // The one making the sound: a song page (YouTube Music shows the song in its title only while
-        // it plays), else the main card, else the first.
-        let pick = l.firstIndex { !$0.generic && !$0.videoID.isEmpty } ?? l.firstIndex { $0.id == mainID } ?? 0
+        // it plays), else the main card, else the first browser tab.
+        guard let first = l.firstIndex(where: { !$0.isNative }) else { return }
+        let pick = l.firstIndex { !$0.isNative && !$0.generic && !$0.videoID.isEmpty } ?? l.firstIndex { !$0.isNative && $0.id == mainID } ?? first
         let id = l[pick].id
         // You paused it: the browser keeps its "playing audio" flag for a few seconds after the sound stops,
         // which used to flip the button back to Pause. A pause you pressed wins for 10 s unless the page says otherwise.
@@ -440,9 +458,10 @@ final class NowPlayingModel: ObservableObject {
                 Thread.sleep(forTimeInterval: 0.1)
                 if let after = WebAX.label(btn), after != before { viaAX = true }
             }
-            let viaJS = !viaAX && BrowserMedia.togglePlay(r)
+            let viaJS = !viaAX && !r.isNative && BrowserMedia.togglePlay(r)
+            let viaScript = !viaAX && r.isNative && NativeMedia.command(r, "playpause")
             // The keyboard play key goes to whatever macOS thinks is playing: only safe with one player.
-            if !viaAX && !viaJS {
+            if !viaAX && !viaJS && !viaScript {
                 if count <= 1 { Self.mediaKey(16) }
                 else { BrowserMedia.log("toggle \(r.id): no own button reachable, not sending the play key (would hit another player)") }
             }
@@ -452,16 +471,14 @@ final class NowPlayingModel: ObservableObject {
                 guard self.pressedAt[r.id] == stamp else { return }
                 if was == guess { self.setShown(r.id, playing: !was) }
             }
-            // Check shortly after on the very button that was pressed; press once more only if it didn't change at all.
-            if viaAX, let btn = button, let before {
-                Thread.sleep(forTimeInterval: 0.25)
+            // Read the button back a moment later to correct the icon. NEVER press again here: pages update their
+            // button late, and a second press undid the first (it paused, then played again, so you had to click twice).
+            if viaAX, let btn = button {
+                Thread.sleep(forTimeInterval: 0.6)
                 let after = WebAX.label(btn)
                 DispatchQueue.main.async {
-                    guard self.pressedAt[r.id] == stamp else { return }
-                    if let after, after == before {
-                        BrowserMedia.log("toggle retry \(r.id) button still '\(after)'")
-                        self.browserQueue.async { WebAX.press(btn) }
-                    } else if let after { self.setShown(r.id, playing: after.hasPrefix("pause")) }
+                    guard self.pressedAt[r.id] == stamp, let after, after != before else { return }
+                    self.setShown(r.id, playing: after.hasPrefix("pause"))
                 }
             }
         }
@@ -505,7 +522,9 @@ final class NowPlayingModel: ObservableObject {
     }
     func skip(_ r: BrowserMedia.Result, forward: Bool) {
         let b = forward ? ax[r.id]?.found.next : ax[r.id]?.found.prev
-        if !BrowserMedia.skip(r, forward: forward) && !WebAX.press(b) && others.count <= 1 { Self.mediaKey(forward ? 17 : 18) }
+        let done = r.isNative ? (WebAX.press(b) || NativeMedia.command(r, forward ? "next track" : "previous track"))
+                              : (BrowserMedia.skip(r, forward: forward) || WebAX.press(b))
+        if !done && others.count <= 1 { Self.mediaKey(forward ? 17 : 18) }
         later()
     }
 
@@ -607,6 +626,30 @@ final class NowPlayingModel: ObservableObject {
         }
     }
 
+    /// One player as the hover bar shows it.
+    struct MediaCard: Identifiable {
+        let id: String; let title: String; let subtitle: String
+        let art: NSImage?; let icon: NSImage?; let playing: Bool
+        let open: () -> Void; let prev: () -> Void; let play: () -> Void; let next: () -> Void
+    }
+    /// Everything that is playing (all apps and tabs at once), or the one paused player when nothing is.
+    var hoverCards: [MediaCard] {
+        var all: [MediaCard] = []
+        if app != "Browser", !title.isEmpty {
+            all.append(MediaCard(id: "main", title: title, subtitle: app.hasPrefix("sound:") ? String(app.dropFirst(6)) : app, art: artwork, icon: appIcon, playing: playing,
+                                 open: { self.openApp() }, prev: { self.previous() }, play: { self.playPause() }, next: { self.next() }))
+        }
+        for r in others {
+            all.append(MediaCard(id: r.id, title: r.title.isEmpty ? r.browser : r.title,
+                                 subtitle: r.isNative ? r.browser : (r.artist.isEmpty ? r.browser : r.artist),
+                                 art: thumbs[r.artwork] ?? (r.id == mainResult?.id ? artwork : nil), icon: BrowserMedia.appIcon(r), playing: isPlaying(r),
+                                 open: { self.show(r) }, prev: { self.skip(r, forward: false) }, play: { self.toggle(r) }, next: { self.skip(r, forward: true) }))
+        }
+        let on = all.filter(\.playing)
+        return Array((on.isEmpty ? Array(all.prefix(1)) : on).prefix(3))
+    }
+    var anyPlaying: Bool { playing || others.contains { isPlaying($0) } }
+
     private var lastAction = Date.distantPast
     private func later() {
         lastAction = Date()
@@ -622,6 +665,67 @@ final class NowPlayingModel: ObservableObject {
                 .cgEvent?.post(tap: .cghidEventTap)
         }
         post(true); post(false)
+    }
+}
+
+// MARK: - Desktop media apps (Podcasts, VLC, TV, QuickTime, anything making sound)
+
+/// Players that are apps, not browser tabs. Each becomes a card the same way a tab does, found by the app's own
+/// play button (accessibility) or its AppleScript, so Apple Podcasts and any other app work without special code per app.
+enum NativeMedia {
+    private static let known: [(bundle: String, name: String)] = [
+        ("com.apple.podcasts", "Podcasts"), ("com.apple.Music", "Music"), ("com.spotify.client", "Spotify"), ("com.apple.TV", "TV"),
+        ("com.apple.QuickTimePlayerX", "QuickTime Player"), ("org.videolan.vlc", "VLC"), ("com.colliderli.iina", "IINA"),
+        ("com.apple.iBooksX", "Books"), ("com.amazon.music", "Amazon Music"), ("com.tidal.desktop", "TIDAL"),
+        ("com.deezer.Deezer", "Deezer"), ("com.apple.VoiceMemos", "Voice Memos"), ("com.apple.Safari.WebApp", "Web App"),
+    ]
+    /// Calls and chat apps hold the audio too; they are not "playing media".
+    private static let ignored = ["us.zoom", "com.microsoft.teams", "com.tinyspeck", "com.apple.FaceTime", "com.hnc.Discord", "com.loom", "com.apple.systempreferences"]
+    private static var sticky: [String: Date] = [:]
+
+    private static func audioPIDs() -> Set<pid_t> {
+        var raw: Unmanaged<CFDictionary>?
+        guard IOPMCopyAssertionsByProcess(&raw) == kIOReturnSuccess, let d = raw?.takeRetainedValue() as? [NSNumber: [[String: Any]]] else { return [] }
+        var out = Set<pid_t>()
+        for (pid, list) in d where list.contains(where: { (($0["AssertName"] as? String) ?? "").lowercased().contains("audio") }) { out.insert(pid_t(truncating: pid)) }
+        return out
+    }
+
+    /// Every running desktop player: known media apps, plus any other app that is making sound.
+    static func scan(excluding: Set<String>) -> [BrowserMedia.Result] {
+        let audible = audioPIDs(), me = ProcessInfo.processInfo.processIdentifier
+        var out: [BrowserMedia.Result] = []
+        for a in NSWorkspace.shared.runningApplications where a.activationPolicy == .regular && a.processIdentifier != me {
+            guard let bundle = a.bundleIdentifier, !excluding.contains(bundle), !BrowserMedia.isBrowser(bundle), !BrowserMedia.isAppShell(bundle),
+                  !ignored.contains(where: { bundle.hasPrefix($0) }) else { continue }
+            let k = known.first { $0.bundle == bundle }
+            let sound = audible.contains(a.processIdentifier)
+            guard k != nil || (sound && !bundle.hasPrefix("com.apple.")) else { continue }
+            let name = k?.name ?? a.localizedName ?? "App"
+            var r = BrowserMedia.Result(title: name, artist: "", playing: sound, position: 0, duration: 0, artwork: "", needsJS: false)
+            r.browser = name; r.url = "native:\(bundle)"; r.pwa = a.processIdentifier; r.bundle = bundle
+            WebAX.nativePids.insert(a.processIdentifier)
+            out.append(r)
+        }
+        return out
+    }
+
+    /// Candidates that are really playing stay as cards; a paused one stays for 5 minutes (so you can press play again), then goes.
+    static func keep(_ l: [BrowserMedia.Result], playing: (BrowserMedia.Result) -> Bool) -> [BrowserMedia.Result] {
+        let now = Date()
+        return l.filter { r in
+            guard r.isNative else { return true }
+            if playing(r) { sticky[r.id] = now; return true }
+            if let t = sticky[r.id], now.timeIntervalSince(t) < 300 { return true }
+            return false
+        }
+    }
+
+    /// An AppleScript command for apps that have one ("playpause", "next track"…). False when the app doesn't understand it.
+    static func command(_ r: BrowserMedia.Result, _ verb: String) -> Bool {
+        var err: NSDictionary?
+        NSAppleScript(source: "tell application id \"\(r.bundle)\" to \(verb)")?.executeAndReturnError(&err)
+        return err == nil
     }
 }
 
@@ -835,8 +939,10 @@ enum Brightness {
 /// and, when the browser allows it, the page's media info (artist, artwork, progress).
 enum BrowserMedia {
     static var debugAX: Bool { UserDefaults.standard.bool(forKey: "debugAX") }
-    struct Result { var title: String; var artist: String; var playing: Bool; var position: Double; var duration: Double; var artwork: String; var needsJS: Bool; var videoID = ""; var browser = ""; var window = 0; var tab = 0; var url = ""; var knownState = false; var generic = false; var pwa: pid_t = 0
-        var id: String { "\(browser)|\(url)" } }
+    struct Result { var title: String; var artist: String; var playing: Bool; var position: Double; var duration: Double; var artwork: String; var needsJS: Bool; var videoID = ""; var browser = ""; var window = 0; var tab = 0; var url = ""; var knownState = false; var generic = false; var pwa: pid_t = 0; var bundle = ""
+        var id: String { "\(browser)|\(url)" }
+        /// A desktop app (Podcasts, VLC, TV…), not a browser tab.
+        var isNative: Bool { url.hasPrefix("native:") } }
     static func isSite(_ s: String) -> Bool { s.isEmpty || sites.contains { $0.caseInsensitiveCompare(s) == .orderedSame } }
     static func videoID(_ url: String) -> String {
         guard url.contains("youtube.com"), let c = URLComponents(string: url), let v = c.queryItems?.first(where: { $0.name == "v" })?.value else { return "" }
@@ -856,6 +962,7 @@ enum BrowserMedia {
     private static let mediaHosts = ["youtube.com", "spotify.com", "soundcloud.com", "music.apple.com", "tidal.com", "deezer.com", "bandcamp.com", "pandora.com", "twitch.tv", "vimeo.com", "music.amazon"]
 
     /// Chrome / Edge / Brave "installed apps" (like the YouTube Music app) are their own little apps.
+    static func isBrowser(_ bundle: String) -> Bool { browsers.contains { $0.bundle == bundle } }
     static func isAppShell(_ bundle: String) -> Bool {
         bundle.hasPrefix("com.google.Chrome.app.") || bundle.hasPrefix("com.microsoft.edgemac.app.") || bundle.hasPrefix("com.brave.Browser.app.")
     }
@@ -904,6 +1011,21 @@ enum BrowserMedia {
             return p
         }
         return nil
+    }
+
+    private static var iconCache: [String: NSImage] = [:]
+    /// The logo of the app a player lives in (Chrome, Safari, Podcasts, VLC…), shown on its card.
+    static func appIcon(_ r: Result) -> NSImage? {
+        let key = r.pwa != 0 ? "pid\(r.pwa)" : r.browser
+        if let i = iconCache[key] { return i }
+        var img: NSImage?
+        if r.pwa != 0, let a = NSRunningApplication(processIdentifier: r.pwa) { img = a.icon }
+        if img == nil {
+            let bundle = r.isNative ? r.bundle : browsers.first(where: { $0.name == r.browser })?.bundle
+            if let bundle, let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) { img = NSWorkspace.shared.icon(forFile: u.path) }
+        }
+        if let img { iconCache[key] = img }
+        return img
     }
 
     static func focusPlayingBrowser() {
@@ -999,6 +1121,7 @@ enum BrowserMedia {
 
     /// Plays or pauses one particular tab (needs the browser's JavaScript-from-Apple-Events setting).
     static func togglePlay(_ r: Result) -> Bool {
+        guard !r.isNative else { return false }
         // Press the site's own Play/Pause button first (YouTube Music and YouTube re-pause the video
         // a second later if only the <video> is played, because their player still thinks it's paused).
         let js = "(function(){var b=document.querySelector('ytmusic-player-bar #play-pause-button,.ytp-play-button,[data-testid=control-button-playpause]');if(b){b.click();return 'ok'}var v=document.querySelector('video,audio');if(!v)return 'no';if(v.paused){v.play()}else{v.pause()}return 'ok'})()"
@@ -1010,6 +1133,7 @@ enum BrowserMedia {
     }
 
     static func seek(_ r: Result, to t: Double) -> Bool {
+        guard !r.isNative else { return false }
         let js = "(function(){var v=document.querySelector('video,audio');if(!v)return 'no';v.currentTime=\(t);return 'ok'})()"
         let src = r.browser == "Safari"
             ? "tell application \"Safari\" to do JavaScript \"\(js)\" in tab \(r.tab) of window \(r.window)"
@@ -1023,7 +1147,7 @@ enum BrowserMedia {
     /// Jump without page JavaScript: point the tab at the same video with "&t=<seconds>".
     /// Chrome and Safari let AppleScript set a tab's address with no extra setting turned on.
     static func seekByURL(_ r: Result, to t: Double) -> Bool {
-        guard !r.videoID.isEmpty, !r.url.isEmpty, r.window > 0, r.tab > 0,
+        guard !r.isNative, !r.videoID.isEmpty, !r.url.isEmpty, r.window > 0, r.tab > 0,
               var c = URLComponents(string: r.url) else { return false }
         var q = (c.queryItems ?? []).filter { $0.name != "t" && $0.name != "start" }
         q.append(URLQueryItem(name: "t", value: "\(Int(t))s"))
@@ -1041,6 +1165,7 @@ enum BrowserMedia {
 
     /// Next / previous track inside one tab (YouTube Music and YouTube buttons).
     static func skip(_ r: Result, forward: Bool) -> Bool {
+        guard !r.isNative else { return false }
         let sel = forward ? ".next-button,.ytp-next-button" : ".previous-button,.ytp-prev-button"
         let js = "(function(){var b=document.querySelector('\(sel)');if(!b)return 'no';b.click();return 'ok'})()"
         let src = r.browser == "Safari"

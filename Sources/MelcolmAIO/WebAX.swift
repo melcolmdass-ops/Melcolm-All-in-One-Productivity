@@ -10,6 +10,8 @@ enum WebAX {
         var hasTime: Bool { dur > 0 }
     }
 
+    /// Desktop apps (not browsers): any of their windows may hold the player.
+    static var nativePids = Set<pid_t>()
     private static var enabled = Set<pid_t>()
     /// Chrome only builds the web page's accessibility tree when asked to.
     static func enable(_ pid: pid_t) {
@@ -51,7 +53,8 @@ enum WebAX {
         let t = title.prefix(30)
         // The window showing that tab; else any window that has a player (e.g. the YouTube Music app).
         let pick = wins.filter { !t.isEmpty && str($0, kAXTitleAttribute).localizedCaseInsensitiveContains(t) }
-        let rest = wins.filter { w in let n = str(w, kAXTitleAttribute).lowercased(); return n.isEmpty || n.contains("youtube") || n.contains("spotify") || n.contains("soundcloud") || n.contains("music") }
+        let native = nativePids.contains(pid)
+        let rest = wins.filter { w in if native { return true }; let n = str(w, kAXTitleAttribute).lowercased(); return n.isEmpty || n.contains("youtube") || n.contains("spotify") || n.contains("soundcloud") || n.contains("music") }
         for w in pick + (anyPlayer || t.isEmpty ? rest : []) { if let f = scan(w) { lastRoot[key] = w; return f } }
         return nil
     }
@@ -92,8 +95,8 @@ enum WebAX {
                 func isPlayer(_ word: String) -> Bool { label == word || label.hasPrefix(word + " (") }
                 if f.play == nil, isPlayer("pause") { f.play = e; f.playing = true }
                 else if f.play == nil, isPlayer("play") { f.play = e; f.playing = false }
-                else if f.next == nil, label == "next" || label.hasPrefix("next (") || label == "next song" { f.next = e }
-                else if f.prev == nil, label == "previous" || label.hasPrefix("previous (") || label == "previous song" { f.prev = e }
+                else if f.next == nil, label == "next" || label.hasPrefix("next (") || label == "next song" || label == "next episode" || label.hasPrefix("skip forward") || label.hasPrefix("go forward") { f.next = e }
+                else if f.prev == nil, label == "previous" || label.hasPrefix("previous (") || label == "previous song" || label == "previous episode" || label.hasPrefix("skip back") || label.hasPrefix("go back") || label == "rewind" { f.prev = e }
             }
             if let kids = attr(e, kAXChildrenAttribute) as? [AXUIElement] { queue.append(contentsOf: kids) }
         }
