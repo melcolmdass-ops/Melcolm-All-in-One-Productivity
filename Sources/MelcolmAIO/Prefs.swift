@@ -33,6 +33,7 @@ enum Prefs {
         "iconClick": "app",            // app = open that app, space = only go to the Space
         // Mouse
         "hoverToOpen": false,
+        "appearance": "dark",          // dark = always dark; system = follow macOS light/dark
         "reduceMotion": false,         // no sliding between pages (also follows macOS Reduce Motion)
         "pinnedPlayers": "",           // favourite players, comma separated, shown first on the hover bar
         "hoverPeek": true,             // rest on the island to open the hover bar
@@ -253,5 +254,7 @@ enum Hotkeys {
 extension Notification.Name {
     /// Posted whenever the app opens something outside itself, so the panel can close (a master rule).
     static let melcolmOpenedOutside = Notification.Name("melcolmOpenedOutside")
+    /// Posted by the panel's close button.
+    static let melcolmClosePanel = Notification.Name("melcolmClosePanel")
 }
 func openedOutside() { NotificationCenter.default.post(name: .melcolmOpenedOutside, object: nil) }

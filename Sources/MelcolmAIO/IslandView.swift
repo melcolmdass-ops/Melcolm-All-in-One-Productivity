@@ -12,6 +12,9 @@ struct IslandView: View {
     var hoverIsland: Bool { (hoverModel.island || (optionDrag.overBar != nil && optionDrag.overBar == state.displayID)) && !state.expanded }
     @AppStorage("colRev") var colRev = 0
     @AppStorage("labelMain") var labelMain = true
+    @AppStorage("appearance") var appearance = "dark"
+    @ObservedObject var sysTheme = SystemTheme.shared
+    var light: Bool { appearance == "system" && sysTheme.light }
     let toggle: () -> Void
     let hover: (Bool) -> Void
     var openPage: (PanelPage) -> Void = { _ in }
@@ -49,9 +52,10 @@ struct IslandView: View {
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
+        .modifier(LightInvert(on: light))
         .frame(width: w, height: h, alignment: .top)
         .background(
-            shape.fill(Color.black)
+            shape.fill(light ? Color(white: 0.94) : Color.black)
                 .shadow(color: .black.opacity(state.expanded ? 0.6 : 0), radius: 22, y: 10)
         )
         // The outline is drawn ABOVE the panel's areas, so their backgrounds never cover it (the left and bottom edges used to vanish).
@@ -69,6 +73,28 @@ struct IslandView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .focusEffectDisabled()
         .preferredColorScheme(.dark)
+        .onReceive(DistributedNotificationCenter.default().publisher(for: Notification.Name("AppleInterfaceThemeChangedNotification"))) { _ in
+            DispatchQueue.main.async { SystemTheme.shared.light = Appearance.systemIsLight }
+        }
+    }
+}
+
+enum Appearance {
+    static var systemIsLight: Bool { UserDefaults.standard.string(forKey: "AppleInterfaceStyle") != "Dark" }
+}
+
+/// Light mode: the dark design is flipped (dark to light, white text to dark), keeping hues about the same.
+struct LightInvert: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on { content.colorInvert().hueRotation(.degrees(180)) } else { content }
+    }
+}
+/// Pictures (artwork, app icons) are flipped back so they keep their real colours in light mode.
+struct KeepColors: ViewModifier {
+    @AppStorage("appearance") var appearance = "dark"
+    func body(content: Content) -> some View {
+        if appearance == "system" && Appearance.systemIsLight { content.colorInvert().hueRotation(.degrees(180)) } else { content }
     }
 }
 
@@ -229,6 +255,11 @@ struct SpacesStrip: View {
         .animation(SpaceDragModel.drop, value: spaces.displays)
     }
 
+    /// "Desktop 2: Safari, Notes" so every Space says what is on it.
+    static func desktopHelp(_ g: DisplayGroup, _ home: SpaceItem, _ apps: [SpaceApp]) -> String {
+        apps.isEmpty ? "Desktop \(g.number)" : "Desktop \(g.number): " + apps.prefix(4).map(\.name).joined(separator: ", ")
+    }
+
     static func display(of t: SpaceDrop) -> String {
         switch t { case .desktop(let d): d; case .slot(let d, _): d }
     }
@@ -282,7 +313,7 @@ struct SpacesStrip: View {
             .dragFrame("\(state.displayID):num-\(g.id)")
         }
         .buttonStyle(PressStyle())
-        .help("Desktop \(g.number)")
+        .help(Self.desktopHelp(g, home, spaces.apps[home.id] ?? []))
     }
 
     func appCell(_ g: DisplayGroup, _ s: SpaceItem, on: Bool, icon: CGFloat, h: CGFloat) -> some View {
@@ -561,7 +592,7 @@ struct SettingsTab: View {
     }
 
     @ViewBuilder var mouseTab: some View {
-        section("Mouse", "cursorarrow", reset: ["hoverToOpen", "scrollSwitches", "closeOnClickOutside", "reduceMotion"]) { mouse }
+        section("Mouse", "cursorarrow", reset: ["hoverToOpen", "scrollSwitches", "closeOnClickOutside", "reduceMotion", "appearance"]) { mouse }
         section("Hover bar", "rectangle.bottomhalf.inset.filled", reset: ["hoverPeek", "hoverBarMode", "pinnedPlayers"]) { hoverPage }
         section("Pop-ups", "bubble.left.fill", reset: ["liveActivities", "popSong", "popOutput", "popTimer", "popCharge", "popBattery", "popFocus", "popSpace", "focusDonePopup", "keyBlockPopup"]) {
             popupsPage
@@ -750,10 +781,14 @@ struct SettingsTab: View {
         row("Open the whole panel on hover") { Toggle("", isOn: $hoverOpen).labelsHidden() }
         row("Scroll on the island to change Space") { Toggle("", isOn: $scrollSwitch).labelsHidden() }
         row("Close when clicking elsewhere") { Toggle("", isOn: $closeOutside).labelsHidden() }
+        row("Appearance") {
+            Picker("", selection: $appearancePref) { Text("Always dark").tag("dark"); Text("Follow macOS").tag("system") }.labelsHidden().frame(width: 160)
+        }
         row("Reduce motion (no page sliding)") { Toggle("", isOn: $reduceMotionPref).labelsHidden() }
     }
 
     @AppStorage("reduceMotion") var reduceMotionPref = false
+    @AppStorage("appearance") var appearancePref = "dark"
     @AppStorage("hoverBarMode") var hoverMode = "smart"
     @AppStorage("popSong") var popSong = true
     @AppStorage("popOutput") var popOutput = true
@@ -1046,7 +1081,7 @@ struct MediaBarRow: View {
                     if let a = card.art { Image(nsImage: a).resizable().aspectRatio(contentMode: .fill) }
                     else if let i = card.icon { Image(nsImage: i).resizable().padding(2) }
                     else { Image(systemName: "music.note").foregroundStyle(accent) }
-                }.frame(width: 26, height: 26).clipShape(RoundedRectangle(cornerRadius: 5))
+                }.modifier(KeepColors()).frame(width: 26, height: 26).clipShape(RoundedRectangle(cornerRadius: 5))
                     .overlay(alignment: .bottomTrailing) {
                         if card.art != nil, let i = card.icon { Image(nsImage: i).resizable().frame(width: 13, height: 13).offset(x: 4, y: 4) }
                     }
@@ -1326,4 +1361,10 @@ extension View {
                 .onChange(of: p.frame(in: .global)) { _, f in SpaceDragModel.shared.frames[key] = f }
         })
     }
+}
+
+/// Holds the system light/dark state (no @State: the command-line tools cannot build SwiftUI macros).
+final class SystemTheme: ObservableObject {
+    static let shared = SystemTheme()
+    @Published var light = Appearance.systemIsLight
 }

@@ -72,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static let peekHeight: CGFloat = 28
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        History.shared.start(sound: sound, system: system)
         network.onChange = { [system] in system.refresh() }   // Wi-Fi / Bluetooth changes show on the bar at once
         let ds = UserDefaults.standard.double(forKey: "debugSeek")
         if ds > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 10) { self.playing.seek(ds) } }
@@ -462,6 +463,7 @@ final class Island: NSObject {
     var hovering = false
     var scrollAccum: CGFloat = 0
     var lastScrollSwitch = Date.distantPast
+    var swipeUsed = false          // a trackpad swipe moves exactly one Space, however long it glides
     var lastScrollEvent = Date.distantPast
     var bag = Set<AnyCancellable>()
 
@@ -539,6 +541,13 @@ final class Island: NSObject {
             relayout()
         }
         .store(in: &bag)
+        NotificationCenter.default.publisher(for: .melcolmClosePanel)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self, state.expanded else { return }
+                setExpanded(false)
+            }
+            .store(in: &bag)
         // Master rule: opening anything outside (a link, an app, the artwork) closes the panel.
         NotificationCenter.default.publisher(for: .melcolmOpenedOutside)
             .receive(on: RunLoop.main)
@@ -840,13 +849,15 @@ final class Island: NSObject {
         guard Prefs.bool("scrollSwitches") else { return }
         if e.momentumPhase != [] { return }                       // ignore the glide after the fingers lift
         let now = Date()
-        if now.timeIntervalSince(lastScrollEvent) > 0.3 || e.phase == .began { scrollAccum = 0 }   // every swipe starts fresh
+        if now.timeIntervalSince(lastScrollEvent) > 0.3 || e.phase == .began { scrollAccum = 0; swipeUsed = false }   // every swipe starts fresh
+        if e.hasPreciseScrollingDeltas, swipeUsed { lastScrollEvent = now; return }
         lastScrollEvent = now
         let d = abs(e.scrollingDeltaX) > abs(e.scrollingDeltaY) ? -e.scrollingDeltaX : -e.scrollingDeltaY
         scrollAccum += e.hasPreciseScrollingDeltas ? d : d * 40
         guard abs(scrollAccum) > 24, now.timeIntervalSince(lastScrollSwitch) > 0.22 else { return }
         spaces.step(scrollAccum > 0 ? 1 : -1)
         scrollAccum = 0; lastScrollSwitch = now
+        if e.hasPreciseScrollingDeltas { swipeUsed = true }
     }
 
     /// `restoreFocus: false` when closing because something else was just opened (it keeps the focus).
