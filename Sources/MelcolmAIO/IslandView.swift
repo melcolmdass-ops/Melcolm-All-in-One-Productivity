@@ -513,7 +513,7 @@ struct SettingsTab: View {
                 case .general: generalTab
                 }
             }
-            Text("Melcolm All-in-One Productivity · v2.67").font(.system(size: 10)).foregroundStyle(.tertiary)
+            Text("Melcolm All-in-One Productivity · v2.68").font(.system(size: 10)).foregroundStyle(.tertiary)
         }
         .font(.system(size: 12))
         .toggleStyle(.switch).controlSize(.small)
@@ -595,7 +595,7 @@ struct SettingsTab: View {
         section("Start up and permissions", "power", reset: []) { general }
         section("Keyboard shortcuts", "command", reset: []) { commandsPage }
         section("About", "info.circle.fill") {
-            row("Version") { Text("v2.67").foregroundStyle(.secondary) }
+            row("Version") { Text("v2.68").foregroundStyle(.secondary) }
             aboutRow("What's new (Update Log)", "updates") { UpdateLogPage() }
             aboutRow("Master Rules (always on)", "rules") { MasterRulesPage() }
         }
