@@ -14,6 +14,8 @@ final class IslandState: ObservableObject {
     @Published var peek: Peek?
     @Published var peekExtra: CGFloat = 0     // room added on each side for the hover bar; the top bar never moves
     @Published var iconSize: CGFloat = 20
+    /// Widest the song name may be on the closed bar; shrinks so the bar never reaches the menus or status icons.
+    @Published var titleCap: CGFloat = 120
     /// True when the app's menus reach the notch: the Spaces strip moves right of the notch so no menu is covered.
     @Published var stripRight = false
     /// How many display boxes sit left of the notch (the rest go right). 0 when menus would be covered.
@@ -607,23 +609,28 @@ final class Island: NSObject {
     var barH: CGFloat { Prefs.d.string(forKey: "heightMode") == "custom" ? CGFloat(Prefs.d.double(forKey: "customHeight")) : screenBar }
 
     /// Width of the song name beside the music note (capped, it's cut off with … past that).
-    static func titleWidth(_ t: String) -> CGFloat {
-        guard !t.isEmpty else { return 0 }
-        return min(120, ceil((t as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: .bold)]).width)) + 6
+    static func titleWidth(_ t: String, cap: CGFloat = 120) -> CGFloat {
+        guard !t.isEmpty, cap >= 30 else { return 0 }
+        return min(cap, ceil((t as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: .bold)]).width)) + 6
     }
 
     func relayout() {
         state.iconSize = Layout.icon(forBar: barH)
         let ic = Layout.icon(forBar: barH)
-        var status: CGFloat = 40 + 12                                       // arrow + divider
-        switch BarActivity.current(timerOn: timer.isActive, musicOn: playing.playing) {
-        case .timer: status += 92
-        case .music: status += 66 + Self.titleWidth(playing.title)           // music note + wave + song name
-        case .clock: status += 78
-        case nil: status -= 12
+        func statusWidth(_ cap: CGFloat) -> CGFloat {
+            var status: CGFloat = 40 + 12                                       // arrow + divider
+            switch BarActivity.current(timerOn: timer.isActive, musicOn: playing.playing) {
+            case .timer: status += 92
+            case .music: status += 66 + Self.titleWidth(playing.title, cap: cap) // music note + wave + song name
+            case .clock: status += 78
+            case nil: status -= 12
+            }
+            if app.sound.micInUse { status += 30 }                                  // microphone icon
+            if app.focus.active != nil { status += 136 }                            // running focus workflow
+            return status
         }
-        if app.sound.micInUse { status += 30 }                                  // microphone icon
-        if app.focus.active != nil { status += 136 }                            // running focus workflow
+        var cap: CGFloat = 120
+        var status = statusWidth(cap)
         let h = Prefs.d.string(forKey: "heightMode") == "custom" ? CGFloat(Prefs.d.double(forKey: "customHeight")) : screenBar
         icon = Layout.icon(forBar: h)
         let groups = spaces.displays.map { Layout.groupWidth($0, icon: ic, m: spaces) }
@@ -631,11 +638,12 @@ final class Island: NSObject {
         func strip(_ g: ArraySlice<CGFloat>) -> CGFloat { g.reduce(0, +) + CGFloat(max(0, g.count - 1)) * Layout.chipGap }
         if state.notchWidth > 0, let screen {
             // Display 1 left of the notch, the others right of it; both sides equally wide so it stays centred.
+            // Both wings are always the same width, so the closed bar is centred on the notch.
             func wings(_ k: Int) -> (CGFloat, CGFloat) {
                 let l = k > 0 ? 24 + strip(groups.prefix(k)) + 18 : 16
                 let rest = groups.dropFirst(k)
                 let r = 18 + (rest.isEmpty ? 0 : strip(rest) + 8) + status + 24
-                return k > 0 ? (max(l, r), max(l, r)) : (l, r)
+                return (max(l, r), max(l, r))
             }
             var k = groups.isEmpty ? 0 : 1
             var blocked = false
@@ -643,7 +651,14 @@ final class Island: NSObject {
             if k > 0,
                let menuEnd = MenuBar.rightEdge(on: screen),
                screen.frame.midX - state.notchWidth / 2 - wings(k).0 < menuEnd + 6 { k = 0; blocked = true }
-            let (l, r) = wings(k)
+            var (l, r) = wings(k)
+            // Never reach over the front app's menus on the left or the status icons (Wi-Fi, clock…) on the right:
+            // the song name gets shorter until the bar fits.
+            let room = MenuBar.room(on: screen, halfGap: state.notchWidth / 2)
+            if let room, l > room {
+                cap = max(0, cap - (l - room)); status = statusWidth(cap); (l, r) = wings(k)
+            }
+            if state.titleCap != cap { state.titleCap = cap }
             // Moving the displays across the notch glides instead of jumping.
             flipped = state.leftDisplays != k || state.menusInTheWay != blocked
             withAnimation(flipped ? .easeInOut(duration: 0.28) : nil) {
@@ -653,6 +668,12 @@ final class Island: NSObject {
             }
         } else {
             if state.leftDisplays != groups.count { state.leftDisplays = groups.count }
+            // No notch: the bar is centred; keep each half clear of the menus and the status icons.
+            if let screen, let room = MenuBar.room(on: screen, halfGap: 0) {
+                let half = (24 + strip(groups[...]) + 18 + 24 + status + 18) / 2
+                if half > room { cap = max(0, cap - 2 * (half - room)); status = statusWidth(cap) }
+            }
+            if state.titleCap != cap { state.titleCap = cap }
             set(&state.leftWing, 24 + strip(groups[...]) + 18); set(&state.rightWing, 24 + status + 18)
         }
         set(&state.barHeight, h)
@@ -913,6 +934,34 @@ enum Main {
 }
 
 /// Where the front app's menus end, read through Accessibility (only on the menu-bar screen).
+extension MenuBar {
+    private static var statusCache: (x: CGFloat?, at: Date)?
+    /// Left edge of the leftmost status icon (Wi-Fi, clock, Control Centre…) on a screen. Window geometry only, so no permission is needed.
+    static func statusLeft(on screen: NSScreen) -> CGFloat? {
+        if let c = statusCache, Date().timeIntervalSince(c.at) < 1 { return c.x }
+        let me = ProcessInfo.processInfo.processIdentifier
+        let list = (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]]) ?? []
+        var best: CGFloat?
+        for w in list {
+            guard (w[kCGWindowLayer as String] as? Int) == 25, (w[kCGWindowOwnerPID as String] as? Int32) != me,
+                  let b = w[kCGWindowBounds as String] as? [String: CGFloat],
+                  let x = b["X"], let width = b["Width"], let h = b["Height"], width > 0, width < 400, h < 60,
+                  x > screen.frame.midX, x < screen.frame.maxX else { continue }
+            best = min(best ?? x, x)
+        }
+        statusCache = (best, Date())
+        return best
+    }
+    /// How far the closed bar may reach from the centre (past `halfGap`, the notch) before it touches the menus on the
+    /// left or the status icons on the right. nil when neither is known.
+    static func room(on screen: NSScreen, halfGap: CGFloat) -> CGFloat? {
+        var room: CGFloat?
+        if let m = rightEdge(on: screen) { room = screen.frame.midX - halfGap - (m + 6) }
+        if let s = statusLeft(on: screen) { room = min(room ?? .infinity, s - 6 - (screen.frame.midX + halfGap)) }
+        return room.map { max(60, $0) }
+    }
+}
+
 /// How far the front app's menus (File, Edit, View…) reach on a given screen, read through Accessibility.
 /// Menus sit at the same distance from each screen's left edge, so one reading works for every display.
 enum MenuBar {

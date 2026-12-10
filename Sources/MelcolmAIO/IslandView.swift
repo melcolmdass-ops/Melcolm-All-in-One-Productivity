@@ -161,9 +161,9 @@ struct TopBar: View {
                             } else if a == .music {
                                 HStack(spacing: 6) {
                                     Image(systemName: "music.note").font(.system(size: 14, weight: .bold)).foregroundStyle(BarColor.status.color)
-                                    if !playing.title.isEmpty {
+                                    if !playing.title.isEmpty && state.titleCap >= 30 {
                                         Text(playing.title).font(.system(size: 12, weight: .bold)).foregroundStyle(.white.opacity(0.92))
-                                            .lineLimit(1).truncationMode(.tail).frame(maxWidth: 120, alignment: .leading)
+                                            .lineLimit(1).truncationMode(.tail).frame(maxWidth: state.titleCap, alignment: .leading)
                                     }
                                     BeatWave().scaleEffect(1.25)
                                 }
@@ -379,20 +379,19 @@ struct SettingsTab: View {
     enum Section: String, CaseIterable { case notifications = "Notifications", general = "General", commands = "Commands", bar = "Bar", display = "Display on bar", spaces = "Spaces", dragging = "Dragging", mouse = "Mouse", hover = "Hover bar", panel = "Pages", pageBar = "Page bar", utility = "Utility Bar", focus = "Focus Workflows", feedback = "Feedback & Pop-ups", colors = "Colors", look = "Display", rules = "Master Rules", updates = "Update Log" }
     /// Seven tabs, no sub-tabs: each one scrolls, in clearly named sections.
     enum Page: String, CaseIterable {
-        case mainBar = "Main Bar", pages = "Pages", pageBar = "Page Bar", display = "Display & Colors", mouse = "Mouse & Pop-ups", dragging = "Dragging", notifications = "Notifications", general = "General"
+        case mainBar = "Pre-hover Bar", pages = "Pages", display = "Display & Colors", mouse = "Mouse & Pop-ups", dragging = "Dragging", notifications = "Notifications", general = "General"
         var icon: String {
             switch self {
-            case .mainBar: "menubar.rectangle"; case .pages: "square.grid.2x2.fill"; case .pageBar: "rectangle.topthird.inset.filled"; case .display: "paintpalette.fill"
+            case .mainBar: "menubar.rectangle"; case .pages: "square.grid.2x2.fill"; case .display: "paintpalette.fill"
             case .mouse: "cursorarrow.rays"; case .dragging: "hand.draw.fill"; case .notifications: "bell.badge.fill"; case .general: "gearshape.fill"
             }
         }
         /// The picture at the top of the tab, and what it says.
         var picture: (Section, String) {
             switch self {
-            case .mainBar: (.spaces, "Size and displays, and how your Spaces look on the bar.")
+            case .mainBar: (.spaces, "The bar you see before you hover: its size, displays, Spaces and what shows beside the arrow.")
             case .pages: (.panel, "Every page in one table: on Home, in Quick view, as a tab, on the utility bar.")
-            case .pageBar: (.pageBar, "The Space reminder on the page bar row.")
-            case .display: (.colors, "How it all looks: colours, box style, what shows beside the arrow, and the area names.")
+            case .display: (.colors, "How it all looks: colours, box style, the Space reminder, hints and the area names.")
             case .mouse: (.hover, "How the island reacts to the pointer, and every pop-up in one list.")
             case .dragging: (.dragging, "Hold a key and drag any window, snap it, or drop it on the bar.")
             case .notifications: (.notifications, "Show exactly what System Settings allows, or pick the apps yourself.")
@@ -403,10 +402,9 @@ struct SettingsTab: View {
         static func from(_ raw: String) -> Page {
             if let p = Page(rawValue: raw) { return p }
             switch raw {
-            case "Bar", "Spaces": return .mainBar
-            case "Display on bar", "Colors", "Display": return .display
+            case "Main Bar", "Bar", "Spaces": return .mainBar
+            case "Display on bar", "Colors", "Display", "Page bar", "Page Bar": return .display
             case "Pages", "Utility Bar", "Focus Workflows": return .pages
-            case "Page bar": return .pageBar
             case "Mouse", "Hover bar", "Feedback & Pop-ups": return .mouse
             default: return .general
             }
@@ -418,12 +416,12 @@ struct SettingsTab: View {
         ("Space on screen: glow or box", .mainBar, "Space on screen"), ("Classic switching (slower, with animation)", .mainBar, "Classic switching (slower, with animation)"),
         ("Display numbers or dots", .mainBar, "Show display numbers (off = dots)"), ("App icons or plain boxes", .mainBar, "Show app icons (off = plain boxes)"),
         ("Other full-screen apps bright or dimmed", .mainBar, "Other full-screen apps"), ("Clicking an app icon", .mainBar, "Clicking an app icon"),
-        ("Beside the arrow: timer, song or time", .display, "Beside the arrow"),
+        ("Beside the arrow: timer, song or time", .mainBar, "Beside the arrow"),
         ("Colours of the bar: outlines, boxes, highlights", .display, "Colours"), ("Box style: outlined, soft, minimal", .display, "Box style"),
         ("Hints and small print: show or hide each hint", .display, "Hints and small print"), ("Fewer words on screen", .display, "Hints and small print"),
         ("Home tiles: show or hide a page", .pages, "Every page"), ("Quick view on Home", .pages, "Every page"), ("Page bar tabs: Notifications, Connections, Focus", .pages, "Every page"),
         ("Utility bar chips: sound, Wi-Fi, battery, keys", .pages, "Every page"), ("Order of pages (drag)", .pages, "Every page"),
-        ("Space reminder (arrow keys switch Space)", .pageBar, "Space reminder"), ("Area names: main bar, page bar, utility bar", .display, "Area names"),
+        ("Space reminder (arrow keys switch Space)", .display, "Space reminder"), ("Area names: main bar, page bar, utility bar", .display, "Area names"),
         ("Open the whole panel on hover", .mouse, "Open the whole panel on hover"),
         ("Scroll to change Space", .mouse, "Scroll on the island to change Space"), ("Close when clicking elsewhere", .mouse, "Close when clicking elsewhere"),
         ("Hover bar: smart, summary, volume, shortcuts, music", .mouse, "Hover bar"), ("Hover bar shortcuts (your apps and links)", .mouse, "Hover bar"),
@@ -506,7 +504,6 @@ struct SettingsTab: View {
                 switch cur {
                 case .mainBar: mainBarTab
                 case .pages: pagesTab
-                case .pageBar: pageBarTab
                 case .display: displayTab
                 case .mouse: mouseTab
                 case .dragging: section("Dragging", "hand.draw.fill") { DraggingSettings() }
@@ -514,7 +511,7 @@ struct SettingsTab: View {
                 case .general: generalTab
                 }
             }
-            Text("Melcolm All-in-One Productivity · v2.65").font(.system(size: 10)).foregroundStyle(.tertiary)
+            Text("Melcolm All-in-One Productivity · v2.66").font(.system(size: 10)).foregroundStyle(.tertiary)
         }
         .font(.system(size: 12))
         .toggleStyle(.switch).controlSize(.small)
@@ -566,29 +563,20 @@ struct SettingsTab: View {
     @ViewBuilder var mainBarTab: some View {
         section("Size and displays", "arrow.up.left.and.arrow.down.right", reset: ["islandSize", "heightMode", "customHeight", "allDisplays"]) { bar }
         section("Spaces", "square.stack.3d.up.fill", reset: ["indicatorStyle", "showNumbers", "showAppIcons", "dimOthers", "iconClick", "classicSwitching"]) { spacesPage }
+        section("Beside the arrow", "chevron.up.circle.fill") { displayPage }
     }
 
     /// Everything about how it looks, in one place.
     @ViewBuilder var displayTab: some View {
         section("Colours", "paintpalette.fill") { ColorsPage() }
         section("Box style", "square.on.square", reset: ["boxStyle"]) { DisplayLookPage(part: "box") }
-        section("Beside the arrow", "chevron.up.circle.fill") { displayPage }
+        section("Space reminder", "arrow.left.arrow.right", reset: ["showSpaceHint"]) { DisplayLookPage(part: "hint") }
         section("Hints and small print", "text.bubble.fill", reset: ["showSpaceHint", "hint.artwork", "hint.links", "hint.pictures", "hintsAutoHide"]) { HintSettings() }
         section("Area names", "textformat", reset: ["labelMain", "labelPageBar", "labelUtility"]) { DisplayLookPage(part: "names") }
     }
 
     @ViewBuilder var pagesTab: some View {
         section("Every page", "square.grid.2x2.fill", reset: ["hiddenTiles", "homePinned", "pageTabs", "utilityItems", "pageOrder"]) { pagesTable }
-    }
-
-    @ViewBuilder var pageBarTab: some View {
-        section("Space reminder", "arrow.left.arrow.right", reset: ["showSpaceHint"]) { DisplayLookPage(part: "hint") }
-        HStack(spacing: 6) {
-            Image(systemName: "info.circle").font(.system(size: 10.5))
-            Text("Which pages are tabs is set in Pages.").font(.system(size: 10.5))
-            LinkButton("Open Pages") { page = Page.pages.rawValue }
-            Spacer()
-        }.foregroundStyle(.secondary).padding(.horizontal, 4)
     }
 
     @ViewBuilder var mouseTab: some View {
@@ -605,7 +593,7 @@ struct SettingsTab: View {
         section("Start up and permissions", "power", reset: []) { general }
         section("Keyboard shortcuts", "command", reset: []) { commandsPage }
         section("About", "info.circle.fill") {
-            row("Version") { Text("v2.65").foregroundStyle(.secondary) }
+            row("Version") { Text("v2.66").foregroundStyle(.secondary) }
             aboutRow("What's new (Update Log)", "updates") { UpdateLogPage() }
             aboutRow("Master Rules (always on)", "rules") { MasterRulesPage() }
         }
