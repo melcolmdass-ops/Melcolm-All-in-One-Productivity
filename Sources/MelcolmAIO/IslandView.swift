@@ -36,7 +36,10 @@ struct IslandView: View {
             .background(state.expanded ? Band.main : Color.clear)
             if state.expanded {
                 BandLine()
-                PanelView()
+                HStack(spacing: 0) {
+                    PanelView().frame(width: w - IslandState.volumeStrip)
+                    VolumeStrip().frame(width: IslandState.volumeStrip)
+                }
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.35, anchor: .top)),
                                             removal: .opacity.combined(with: .scale(scale: 0.5, anchor: .top))))
             } else if let p = state.peek {
@@ -386,7 +389,7 @@ struct SettingsTab: View {
         ("Home tiles: show or hide a page", .pages, "Every page"), ("Quick view on Home", .pages, "Every page"), ("Page bar tabs: Notifications, Connections, Focus", .pages, "Every page"),
         ("Utility bar chips: sound, Wi-Fi, battery, keys", .pages, "Every page"), ("Order of pages (drag)", .pages, "Every page"),
         ("Space reminder (arrow keys switch Space)", .pageBar, "Space reminder"), ("Area names: main bar, page bar, utility bar", .display, "Area names"),
-        ("Open the whole panel on hover", .mouse, "Open the whole panel on hover"), ("Scroll to change volume", .mouse, "Scroll on the right side to change volume"),
+        ("Open the whole panel on hover", .mouse, "Open the whole panel on hover"),
         ("Scroll to change Space", .mouse, "Scroll on the island to change Space"), ("Close when clicking elsewhere", .mouse, "Close when clicking elsewhere"),
         ("Hover bar: smart, summary, volume, shortcuts, music", .mouse, "Hover bar"), ("Hover bar shortcuts (your apps and links)", .mouse, "Hover bar"),
         ("Pop-ups: new song", .mouse, "A new song starts"), ("Pop-ups: sound output (AirPods, speakers)", .mouse, "Sound moves to AirPods or speakers"),
@@ -422,7 +425,6 @@ struct SettingsTab: View {
     @AppStorage("classicSwitching") var classic = false
     @AppStorage("hoverToOpen") var hoverOpen = false
     @AppStorage("hoverPeek") var hoverPeek = true
-    @AppStorage("scrollVolume") var scrollVolume = true
     @AppStorage("liveActivities") var live = true
     @AppStorage("hiddenTiles") var hiddenTiles = ""
     @AppStorage("homePinned") var homePinned = ""
@@ -555,7 +557,7 @@ struct SettingsTab: View {
     }
 
     @ViewBuilder var mouseTab: some View {
-        section("Mouse", "cursorarrow", reset: ["hoverToOpen", "scrollVolume", "scrollSwitches", "closeOnClickOutside"]) { mouse }
+        section("Mouse", "cursorarrow", reset: ["hoverToOpen", "scrollSwitches", "closeOnClickOutside"]) { mouse }
         section("Hover bar", "rectangle.bottomhalf.inset.filled", reset: ["hoverPeek", "hoverBarMode"]) { hoverPage }
         section("Pop-ups", "bubble.left.fill", reset: ["liveActivities", "popSong", "popOutput", "popTimer", "popCharge", "popBattery", "popFocus", "popSpace", "focusDonePopup", "keyBlockPopup"]) {
             popupsPage
@@ -742,7 +744,6 @@ struct SettingsTab: View {
 
     @ViewBuilder var mouse: some View {
         row("Open the whole panel on hover") { Toggle("", isOn: $hoverOpen).labelsHidden() }
-        row("Scroll on the right side to change volume") { Toggle("", isOn: $scrollVolume).labelsHidden() }
         row("Scroll on the island to change Space") { Toggle("", isOn: $scrollSwitch).labelsHidden() }
         row("Close when clicking elsewhere") { Toggle("", isOn: $closeOutside).labelsHidden() }
     }
@@ -969,6 +970,34 @@ struct ShortcutsBar: View {
             }
         }
         .padding(.horizontal, 12).foregroundStyle(.white.opacity(0.92))
+    }
+}
+
+/// A fixed vertical volume bar on the right edge of the open panel: drag or click it, or scroll over it.
+struct VolumeStrip: View {
+    @EnvironmentObject var sound: SoundModel
+    var body: some View {
+        VStack(spacing: 7) {
+            Button { sound.toggleMute() } label: {
+                Image(systemName: sound.muted || sound.volume == 0 ? "speaker.slash.fill" : sound.volume < 0.4 ? "speaker.wave.1.fill" : "speaker.wave.2.fill")
+                    .font(.system(size: 11, weight: .bold)).foregroundStyle(.white.opacity(0.85)).frame(width: 22, height: 18)
+            }.buttonStyle(PressStyle()).help("Mute")
+            GeometryReader { g in
+                ZStack(alignment: .bottom) {
+                    Capsule().fill(.white.opacity(0.14))
+                    Capsule().fill(sound.muted ? AnyShapeStyle(Color.gray) : AnyShapeStyle(accentGradient))
+                        .frame(height: max(9, g.size.height * (sound.muted ? 0 : sound.volume)))
+                }
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0).onChanged { v in
+                    guard g.size.height > 1 else { return }
+                    sound.setVolume(min(1, max(0, 1 - v.location.y / g.size.height)))
+                })
+            }.frame(width: 10)
+            Text("\(Int((sound.volume * 100).rounded()))").font(.system(size: 8.5, weight: .bold).monospacedDigit()).foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 12).frame(maxHeight: .infinity)
+        .help("Volume: drag, or scroll over it")
     }
 }
 
