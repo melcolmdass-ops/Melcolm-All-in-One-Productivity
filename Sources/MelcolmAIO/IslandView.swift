@@ -159,13 +159,15 @@ struct TopBar: View {
                                     .foregroundStyle(timer.finished ? .orange : BarColor.status.color)
                                     .lineLimit(1)
                             } else if a == .music {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "music.note").font(.system(size: 14, weight: .bold)).foregroundStyle(BarColor.status.color)
-                                    if !playing.title.isEmpty && state.titleCap >= 30 {
-                                        Text(playing.title).font(.system(size: 12, weight: .bold)).foregroundStyle(.white.opacity(0.92))
-                                            .lineLimit(1).truncationMode(.tail).frame(maxWidth: state.titleCap, alignment: .leading)
+                                // Closed bar: just the song's icon (its artwork, or a note), no name or wave.
+                                Group {
+                                    if let art = playing.artwork {
+                                        Image(nsImage: art).resizable().scaledToFill()
+                                            .frame(width: 22, height: 22).clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                                            .modifier(KeepColors())
+                                    } else {
+                                        Image(systemName: "music.note").font(.system(size: 14, weight: .bold)).foregroundStyle(BarColor.status.color)
                                     }
-                                    BeatWave().scaleEffect(1.25)
                                 }
                             } else {
                                 BarClock()
@@ -511,7 +513,7 @@ struct SettingsTab: View {
                 case .general: generalTab
                 }
             }
-            Text("Melcolm All-in-One Productivity · v2.66").font(.system(size: 10)).foregroundStyle(.tertiary)
+            Text("Melcolm All-in-One Productivity · v2.67").font(.system(size: 10)).foregroundStyle(.tertiary)
         }
         .font(.system(size: 12))
         .toggleStyle(.switch).controlSize(.small)
@@ -593,7 +595,7 @@ struct SettingsTab: View {
         section("Start up and permissions", "power", reset: []) { general }
         section("Keyboard shortcuts", "command", reset: []) { commandsPage }
         section("About", "info.circle.fill") {
-            row("Version") { Text("v2.66").foregroundStyle(.secondary) }
+            row("Version") { Text("v2.67").foregroundStyle(.secondary) }
             aboutRow("What's new (Update Log)", "updates") { UpdateLogPage() }
             aboutRow("Master Rules (always on)", "rules") { MasterRulesPage() }
         }

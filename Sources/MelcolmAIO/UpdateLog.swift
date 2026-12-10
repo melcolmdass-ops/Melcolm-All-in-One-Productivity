@@ -24,6 +24,13 @@ enum UpdateLog {
 
     /// Newest first.
     static let all: [AppUpdate] = [
+        AppUpdate(version: "2.67", date: "December 10th, 2026", title: "A narrower closed bar",
+                  improvements: [
+                      "While music plays, the closed bar shows just the song's icon (its artwork) instead of the name and wave, so the bar is much narrower and stays clear of the menu bar items.",
+                  ],
+                  fixes: [],
+                  features: [],
+                  icons: ["music.note", "menubar.rectangle"], tint: blue),
         AppUpdate(version: "2.66", date: "December 10th, 2026", title: "A centred bar, and a Pre-hover Bar tab",
                   improvements: [
                       "The closed bar is now centred on the screen and no longer sits over the menu bar icons on the right (Wi-Fi, clock, Control Centre). If space is tight, the song name gets shorter instead.",
