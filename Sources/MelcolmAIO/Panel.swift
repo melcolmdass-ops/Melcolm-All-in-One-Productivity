@@ -118,7 +118,7 @@ struct BandCaption: View {
 /// The panel that slides out of the island: a home grid, and one clean page per button.
 struct PanelView: View {
     @EnvironmentObject var state: IslandState
-    @AppStorage("settingsPage") var settingsPage = "Main Bar"
+    @AppStorage("settingsPage") var settingsPage = "Pre-hover Bar"
     @ObservedObject var notes = NotificationsModel.shared
     @AppStorage("showSpaceHint") var showHint = true
     @AppStorage("pageTabs") var pageTabsRaw = PanelPage.defaultTabs

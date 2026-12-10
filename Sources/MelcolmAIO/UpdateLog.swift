@@ -24,6 +24,15 @@ enum UpdateLog {
 
     /// Newest first.
     static let all: [AppUpdate] = [
+        AppUpdate(version: "2.66", date: "December 10th, 2026", title: "A centred bar, and a Pre-hover Bar tab",
+                  improvements: [
+                      "The closed bar is now centred on the screen and no longer sits over the menu bar icons on the right (Wi-Fi, clock, Control Centre). If space is tight, the song name gets shorter instead.",
+                      "Settings ▸ Main Bar is now Pre-hover Bar: the bar you see before you hover. Beside the arrow moved there, next to the play controls.",
+                      "The Page Bar tab is gone. Its Space reminder is now in Display & Colors, with On and Off pictures that show how it looks under the menu bar.",
+                  ],
+                  fixes: [],
+                  features: [],
+                  icons: ["menubar.rectangle", "arrow.left.arrow.right", "chevron.up.circle.fill"], tint: blue),
         AppUpdate(version: "2.65", date: "December 1st, 2026", title: "Simpler: one smart spot, every permission in one list, fewer words",
                   improvements: [
                       "Beside the arrow is now one smart spot with nothing to set: a running timer shows the timer, music playing shows the song's name, and otherwise it shows the time.",

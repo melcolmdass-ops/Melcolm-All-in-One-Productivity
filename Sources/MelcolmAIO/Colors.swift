@@ -262,7 +262,7 @@ extension View {
 
 /// Settings ▸ Display & Colors: what the bar and panel look like, each with a picture and an on/off tick.
 struct DisplayLookPage: View {
-    /// Which part to show: "box" (Main Bar tab), "hint" or "names" (Page Bar tab), or "all".
+    /// Which part to show: "box", "hint" or "names" (all in the Display & Colors tab), or "all".
     var part = "all"
     @AppStorage("colRev") var rev = 0
     @AppStorage("boxStyle") var boxStyle = "soft"
@@ -298,6 +298,50 @@ struct DisplayLookPage: View {
         .animation(.easeOut(duration: 0.18), value: labelMain).animation(.easeOut(duration: 0.18), value: labelPageBar).animation(.easeOut(duration: 0.18), value: labelUtility)
     }
 
+    /// A small picture of the screen's top edge: menu bar with the island, then the open bar's page bar row, with or without the reminder.
+    func hintPreview(_ title: String, on: Bool) -> some View {
+        let current = showHint == on
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 5) {
+                Image(systemName: current ? "checkmark.circle.fill" : "circle").font(.system(size: 11)).foregroundStyle(current ? accent : .secondary)
+                Text(title).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(current ? Color.primary : .secondary)
+            }
+            VStack(spacing: 0) {
+                HStack(spacing: 6) {
+                    Image(systemName: "apple.logo").font(.system(size: 8))
+                    Capsule().fill(.white.opacity(0.35)).frame(width: 18, height: 4)
+                    Capsule().fill(.white.opacity(0.2)).frame(width: 14, height: 4)
+                    Spacer()
+                    UnevenRoundedRectangle(bottomLeadingRadius: 6, bottomTrailingRadius: 6).fill(.black).frame(width: 54, height: 14)
+                        .overlay(UnevenRoundedRectangle(bottomLeadingRadius: 6, bottomTrailingRadius: 6).strokeBorder(accent.opacity(0.7), lineWidth: 1))
+                    Spacer()
+                    Capsule().fill(.white.opacity(0.2)).frame(width: 12, height: 4)
+                    Capsule().fill(.white.opacity(0.2)).frame(width: 12, height: 4)
+                }.padding(.horizontal, 8).frame(height: 16).background(Color(white: 0.22))
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 6) {
+                        BandCaption(text: "Page bar", icon: "square.grid.2x2.fill", color: Band.pageBarText).fixedSize()
+                        if on {
+                            HStack(spacing: 3) {
+                                Text("\u{2190}").font(.system(size: 7, weight: .heavy)); Text("\u{2192}").font(.system(size: 7, weight: .heavy))
+                                Text("switch Space").font(.system(size: 8)).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            .padding(.horizontal, 5).frame(height: 14)
+                            .background(RoundedRectangle(cornerRadius: 5).fill(accent.opacity(0.1)).overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(accent.opacity(0.6), lineWidth: 1)))
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    HStack(spacing: 4) { Capsule().fill(accent.opacity(0.5)).frame(width: 26, height: 8); Capsule().fill(.white.opacity(0.18)).frame(width: 30, height: 8) }
+                }.padding(8).frame(maxWidth: .infinity, alignment: .leading).background(Band.pageBar)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(current ? accent : .white.opacity(0.14), lineWidth: current ? 1.5 : 1))
+            .opacity(current ? 1 : 0.55)
+        }
+        .frame(maxWidth: .infinity)
+        .animation(.easeOut(duration: 0.2), value: showHint)
+    }
+
     var body: some View {
         let _ = rev
         VStack(alignment: .leading, spacing: 4) {
@@ -318,12 +362,12 @@ struct DisplayLookPage: View {
                     Spacer()
                     Toggle("", isOn: $showHint).labelsHidden()
                 }
-                Text("The bar beside the Page bar name that says the arrow keys switch Spaces. Shows only when you open the bar yourself.")
+                Text("A reminder on the page bar row, under the menu bar, that the arrow keys switch Spaces. Shows only when you open the bar yourself. The two pictures show exactly how it looks; yours is highlighted.")
                     .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                SpaceHintBox(onChange: nil)
-                    .opacity(showHint ? 1 : 0.35).saturation(showHint ? 1 : 0)
-                    .animation(.easeOut(duration: 0.2), value: showHint)
-                    .allowsHitTesting(false)
+                HStack(alignment: .top, spacing: 10) {
+                    hintPreview("On", on: true)
+                    hintPreview("Off", on: false)
+                }
             }.padding(.vertical, 6)
             }
             if part == "all" || part == "names" {
