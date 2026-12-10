@@ -137,10 +137,11 @@ struct PanelView: View {
                     if labelPageBar { BandCaption(text: "Page bar", icon: "square.grid.2x2.fill", color: Band.pageBarText).fixedSize().padding(.leading, 4) }
                     if !state.byHover && showHint && Hint.space.visible { SpaceHintBox(onChange: nil, slim: true).onDisappear { Hint.space.markSeen() } } else { Spacer(minLength: 0) }
                 }
-                // Row 2: the page buttons.
+                    .padding(.horizontal, 18)
+                // Row 2: the page buttons, edge to edge, fading softly where they run off the sides.
                 tabs
             }
-            .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 8).frame(maxWidth: .infinity).background(Band.pageBar)
+            .padding(.top, 6).padding(.bottom, 8).frame(maxWidth: .infinity).background(Band.pageBar)
             BandLine()
         }
         ZStack(alignment: .top) {
@@ -203,7 +204,12 @@ struct PanelView: View {
                 }
                 Spacer(minLength: 0)
             }
+            .padding(.horizontal, 18)     // the first and last page have room, so nothing is cut at rest
         }
+        // No hard edge: pages that run off a side fade out softly instead of being sliced.
+        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.045),
+                                     .init(color: .black, location: 0.955), .init(color: .clear, location: 1)],
+                             startPoint: .leading, endPoint: .trailing))
     }
     func tab(_ title: String, _ icon: String, _ page: PanelPage, badge: Int = 0) -> some View {
         let on = state.page == page
