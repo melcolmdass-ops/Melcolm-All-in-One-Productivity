@@ -621,7 +621,7 @@ final class Island: NSObject {
             var status: CGFloat = 40 + 12                                       // arrow + divider
             switch BarActivity.current(timerOn: timer.isActive, musicOn: playing.playing) {
             case .timer: status += 92
-            case .music: status += 66 + Self.titleWidth(playing.title, cap: cap) // music note + wave + song name
+            case .music: status += 44                                         // just the song's icon
             case .clock: status += 78
             case nil: status -= 12
             }
