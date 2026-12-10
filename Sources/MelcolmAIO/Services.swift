@@ -218,6 +218,9 @@ final class NowPlayingModel: ObservableObject {
     }
 
     init() {
+        SystemNowPlaying.shared.onArtwork = { [weak self] key, img in self?.thumbs[key] = img }
+        SystemNowPlaying.shared.onChange = { [weak self] in self?.refresh() }
+        SystemNowPlaying.shared.start()
         // Move the progress bar smoothly between the 3-second refreshes, by the real time that passed
         // (a late timer used to add a flat second, so the bar drifted and then jumped back).
         Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
@@ -250,6 +253,7 @@ final class NowPlayingModel: ObservableObject {
             let mainBundle = app == "Spotify" ? "com.spotify.client" : app == "Music" ? "com.apple.Music" : ""
             var l = BrowserMedia.scan() + NativeMedia.scan(excluding: [mainBundle])
             for i in l.indices { fillFromVideo(&l[i]); applyAX(&l[i]) }
+            applySystem(&l, excluding: mainBundle)
             enforceSound(&l)
             keepSmooth(&l, from: others)
             probeAX(l)
@@ -259,6 +263,7 @@ final class NowPlayingModel: ObservableObject {
         // AppleScript has to run on the main thread; the scan is a few milliseconds.
         var list = BrowserMedia.scan() + NativeMedia.scan(excluding: [])
         for i in list.indices { fillFromVideo(&list[i]); applyAX(&list[i]) }
+        applySystem(&list, excluding: "")
         probeAX(list)
         for i in list.indices where !list[i].knownState || held(list[i].id) { if let f = forced[list[i].id] { list[i].playing = f } }
         enforceSound(&list)
@@ -271,6 +276,29 @@ final class NowPlayingModel: ObservableObject {
         if main == nil, soundOnly() { return }
         applyBrowser(main)
         jsHint = list.contains { $0.needsJS }
+    }
+
+    /// What macOS says is playing (title, show, picture, time, state) goes onto that app's card. An app without a
+    /// card yet (News, Instagram in a browser, any player we don't know) gets one, so everything playing shows up.
+    private func applySystem(_ l: inout [BrowserMedia.Result], excluding: String) {
+        guard let s = SystemNowPlaying.shared.track, s.bundle != excluding else { return }
+        func fill(_ r: inout BrowserMedia.Result) {
+            if !s.title.isEmpty { r.title = s.title }
+            r.artist = s.artist.isEmpty ? s.album : s.artist
+            r.playing = s.playing; r.knownState = true; r.needsJS = false
+            if s.duration > 0 { r.duration = s.duration; r.position = s.position }
+            if thumbs[s.artKey] != nil { r.artwork = s.artKey }
+            r.generic = false
+        }
+        if let i = l.firstIndex(where: { $0.isNative && $0.bundle == s.bundle }) { fill(&l[i]); return }
+        // A browser that already has tab cards is read per tab; only add a card when that browser has none.
+        if BrowserMedia.isBrowser(s.bundle), l.contains(where: { !$0.isNative && BrowserMedia.bundle(of: $0) == s.bundle }) { return }
+        guard let a = NSRunningApplication.runningApplications(withBundleIdentifier: s.bundle).first else { return }
+        var r = BrowserMedia.Result(title: s.title, artist: "", playing: s.playing, position: 0, duration: 0, artwork: "", needsJS: false)
+        r.browser = a.localizedName ?? "App"; r.url = "native:\(s.bundle)"; r.pwa = a.processIdentifier; r.bundle = s.bundle
+        WebAX.nativePids.insert(a.processIdentifier)
+        fill(&r)
+        l.append(r)
     }
 
     /// Something is making sound but it isn't a tab or player we know (another site, a video app, a game):
@@ -459,7 +487,11 @@ final class NowPlayingModel: ObservableObject {
                 if let after = WebAX.label(btn), after != before { viaAX = true }
             }
             let viaJS = !viaAX && !r.isNative && BrowserMedia.togglePlay(r)
-            let viaScript = !viaAX && r.isNative && NativeMedia.command(r, "playpause")
+            var viaScript = !viaAX && r.isNative && NativeMedia.command(r, "playpause")
+            // The app has no buttons or scripting we can reach (Podcasts): ask macOS itself, if it is that app's track.
+            if !viaAX && !viaJS && !viaScript, r.isNative, SystemNowPlaying.shared.track?.bundle == r.bundle, SystemNowPlaying.shared.available {
+                SystemNowPlaying.shared.send(2); viaScript = true
+            }
             // The keyboard play key goes to whatever macOS thinks is playing: only safe with one player.
             if !viaAX && !viaJS && !viaScript {
                 if count <= 1 { Self.mediaKey(16) }
@@ -522,8 +554,12 @@ final class NowPlayingModel: ObservableObject {
     }
     func skip(_ r: BrowserMedia.Result, forward: Bool) {
         let b = forward ? ax[r.id]?.found.next : ax[r.id]?.found.prev
-        let done = r.isNative ? (WebAX.press(b) || NativeMedia.command(r, forward ? "next track" : "previous track"))
-                              : (BrowserMedia.skip(r, forward: forward) || WebAX.press(b))
+        var viaSystem = false
+        if r.isNative, b == nil, SystemNowPlaying.shared.track?.bundle == r.bundle, SystemNowPlaying.shared.available {
+            SystemNowPlaying.shared.send(forward ? 4 : 5); viaSystem = true
+        }
+        let done = viaSystem || (r.isNative ? (WebAX.press(b) || NativeMedia.command(r, forward ? "next track" : "previous track"))
+                              : (BrowserMedia.skip(r, forward: forward) || WebAX.press(b)))
         if !done && others.count <= 1 { Self.mediaKey(forward ? 17 : 18) }
         later()
     }
@@ -604,6 +640,7 @@ final class NowPlayingModel: ObservableObject {
 
     private func loadArt(_ url: String) {
         guard url != artURL else { return }
+        if let img = thumbs[url] { artURL = url; artwork = img; return }   // a picture macOS gave us
         artURL = url; artwork = nil
         guard let u = URL(string: url), !url.isEmpty else { return }
         URLSession.shared.dataTask(with: u) { d, _, _ in
@@ -641,7 +678,7 @@ final class NowPlayingModel: ObservableObject {
         }
         for r in others {
             all.append(MediaCard(id: r.id, title: r.title.isEmpty ? r.browser : r.title,
-                                 subtitle: r.isNative ? r.browser : (r.artist.isEmpty ? r.browser : r.artist),
+                                 subtitle: r.artist.isEmpty ? r.browser : (r.isNative ? "\(r.artist) · \(r.browser)" : r.artist),
                                  art: thumbs[r.artwork] ?? (r.id == mainResult?.id ? artwork : nil), icon: BrowserMedia.appIcon(r), playing: isPlaying(r),
                                  open: { self.show(r) }, prev: { self.skip(r, forward: false) }, play: { self.toggle(r) }, next: { self.skip(r, forward: true) }))
         }
@@ -962,6 +999,7 @@ enum BrowserMedia {
     private static let mediaHosts = ["youtube.com", "spotify.com", "soundcloud.com", "music.apple.com", "tidal.com", "deezer.com", "bandcamp.com", "pandora.com", "twitch.tv", "vimeo.com", "music.amazon"]
 
     /// Chrome / Edge / Brave "installed apps" (like the YouTube Music app) are their own little apps.
+    static func bundle(of r: Result) -> String { r.isNative ? r.bundle : (browsers.first { $0.name == r.browser }?.bundle ?? "") }
     static func isBrowser(_ bundle: String) -> Bool { browsers.contains { $0.bundle == bundle } }
     static func isAppShell(_ bundle: String) -> Bool {
         bundle.hasPrefix("com.google.Chrome.app.") || bundle.hasPrefix("com.microsoft.edgemac.app.") || bundle.hasPrefix("com.brave.Browser.app.")

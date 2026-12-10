@@ -26,9 +26,11 @@ final class IslandState: ObservableObject {
     @Published var menusInTheWay = false
     /// The panel keeps its usual size and only grows when the bar truly needs more room.
     /// With menus in the way it hugs the notch (nothing on the left) instead of reaching out over them.
+    /// Width of the vertical volume bar on the right edge of the open panel.
+    static let volumeStrip: CGFloat = 30
     var expandedWidth: CGFloat {
-        if menusInTheWay && notchWidth > 0 { return max(AppDelegate.expandedSize.width, notchWidth + leftWing + rightWing) }
-        return max(AppDelegate.expandedSize.width, notchWidth > 0 ? 2 * max(leftWing, rightWing) + notchWidth : collapsedWidth)
+        if menusInTheWay && notchWidth > 0 { return max(AppDelegate.expandedSize.width, notchWidth + leftWing + rightWing) + Self.volumeStrip }
+        return max(AppDelegate.expandedSize.width, notchWidth > 0 ? 2 * max(leftWing, rightWing) + notchWidth : collapsedWidth) + Self.volumeStrip
     }
     /// How much of the open panel's top row sits left of the notch.
     var expandedLeft: CGFloat { menusInTheWay ? leftWing : (expandedWidth - notchWidth) / 2 }
@@ -460,6 +462,7 @@ final class Island: NSObject {
     var hovering = false
     var scrollAccum: CGFloat = 0
     var lastScrollSwitch = Date.distantPast
+    var lastScrollEvent = Date.distantPast
     var bag = Set<AnyCancellable>()
 
     static var expandedSize: CGSize { AppDelegate.expandedSize }
@@ -703,12 +706,26 @@ final class Island: NSObject {
         if seconds > 0, hoverPeek, let k = state.peek?.kind, k != .text { return }
         peekToken += 1; let token = peekToken
         state.peek = p
-        relayout()
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { objectWillChangeIsland() }
+        quickPeekLayout()
+        withAnimation(.spring(response: 0.2, dampingFraction: 0.9)) { objectWillChangeIsland() }
         guard seconds > 0 else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
             guard let self, peekToken == token, !hoverPeek else { return }
             endPeek()
+        }
+    }
+
+    /// Just the window size for a pop-up (no menu-bar reading or Space measuring), so the hover bar appears at once.
+    private func quickPeekLayout() {
+        let minPeek: CGFloat = state.peek?.kind == .text || state.peek == nil ? 300 : 360
+        let baseW = state.collapsedWidth + state.notchWidth
+        set(&state.peekExtra, state.peek != nil && baseW < minPeek ? (minPeek - baseW) / 2 : 0)
+        let f = frame(expanded: false)
+        if f != panel.frame {
+            NSAnimationContext.runAnimationGroup { c in
+                c.duration = 0; c.allowsImplicitAnimation = false
+                panel.setFrame(f, display: true)
+            }
         }
     }
 
@@ -724,7 +741,8 @@ final class Island: NSObject {
     var summary: IslandState.Peek {
         if timer.isActive { return .init(text: "\(timer.mode.rawValue) · \(timer.display)", icon: "timer") }
         if !playing.title.isEmpty { return .init(text: "\(playing.title) · \(playing.artist)", icon: "music.note", image: playing.artwork) }
-        system.refresh()
+        system.refreshPower()
+        DispatchQueue.main.async { [weak self] in self?.system.refresh() }   // Wi-Fi / Bluetooth / brightness reads are slow: not before the bar shows
         let b = system.battery.map { "Battery \($0)%" } ?? "Power adapter"
         return .init(text: "\(b) · \(sound.outputName)", icon: system.charging ? "battery.100percent.bolt" : "battery.75percent")
     }
@@ -801,34 +819,34 @@ final class Island: NSObject {
     }
 
     func scrolled(_ e: NSEvent) {
-        guard !state.expanded, panel.frame.contains(NSEvent.mouseLocation) else { return }
-        // The hover bar you chose stays put: scrolling on it adjusts it instead of swapping in the volume pop-up.
-        let inBarRow = NSEvent.mouseLocation.y < panel.frame.maxY - state.barHeight
-        if hoverPeek, let k = state.peek?.kind, k != .text, inBarRow {
-            let d = abs(e.scrollingDeltaY) >= abs(e.scrollingDeltaX) ? e.scrollingDeltaY : -e.scrollingDeltaX
-            let step = (e.hasPreciseScrollingDeltas ? d / 300 : d / 30) * (e.isDirectionInvertedFromDevice ? 1 : -1) * -1
-            if k == .volumeBrightness, NSEvent.mouseLocation.x > panel.frame.midX, let b = system.brightness {
-                system.setBrightness(min(1, max(0, b + step)))
-            } else if k == .volumeBrightness || Prefs.bool("scrollVolume") { sound.nudge(step) }
+        let mouse = NSEvent.mouseLocation
+        guard panel.frame.contains(mouse) else { return }
+        // Open panel: the volume bar on the right edge changes the volume.
+        if state.expanded {
+            if mouse.x > panel.frame.maxX - IslandState.volumeStrip, mouse.y < panel.frame.maxY - state.barHeight {
+                let d = abs(e.scrollingDeltaY) >= abs(e.scrollingDeltaX) ? e.scrollingDeltaY : -e.scrollingDeltaX
+                sound.nudge((e.hasPreciseScrollingDeltas ? d / 300 : d / 30) * (e.isDirectionInvertedFromDevice ? 1 : -1) * -1)
+            }
             return
         }
-        // Right half of the island = volume, left half = Spaces.
-        if NSEvent.mouseLocation.x > (state.notchWidth > 0 ? (screen?.frame.midX ?? panel.frame.midX) : panel.frame.midX) {
-            guard Prefs.bool("scrollVolume") else { return }
+        // A volume + brightness hover bar adjusts itself when scrolled over its own row.
+        if hoverPeek, state.peek?.kind == .volumeBrightness, mouse.y < panel.frame.maxY - state.barHeight {
             let d = abs(e.scrollingDeltaY) >= abs(e.scrollingDeltaX) ? e.scrollingDeltaY : -e.scrollingDeltaX
             let step = (e.hasPreciseScrollingDeltas ? d / 300 : d / 30) * (e.isDirectionInvertedFromDevice ? 1 : -1) * -1
-            sound.nudge(step)
-            if hoverPeek { return }   // keep whichever hover bar is showing
-            hoverPeek = false
-            peek(.init(text: "", icon: sound.muted ? "speaker.slash.fill" : "speaker.wave.2.fill", value: sound.volume), for: 1.2)
+            if mouse.x > panel.frame.midX, let b = system.brightness { system.setBrightness(min(1, max(0, b + step))) } else { sound.nudge(step) }
             return
         }
+        // Anywhere else on the island: scroll to change Space.
         guard Prefs.bool("scrollSwitches") else { return }
+        if e.momentumPhase != [] { return }                       // ignore the glide after the fingers lift
+        let now = Date()
+        if now.timeIntervalSince(lastScrollEvent) > 0.3 || e.phase == .began { scrollAccum = 0 }   // every swipe starts fresh
+        lastScrollEvent = now
         let d = abs(e.scrollingDeltaX) > abs(e.scrollingDeltaY) ? -e.scrollingDeltaX : -e.scrollingDeltaY
-        scrollAccum += e.hasPreciseScrollingDeltas ? d : d * 10
-        guard abs(scrollAccum) > 30, Date().timeIntervalSince(lastScrollSwitch) > 0.45 else { return }
+        scrollAccum += e.hasPreciseScrollingDeltas ? d : d * 40
+        guard abs(scrollAccum) > 24, now.timeIntervalSince(lastScrollSwitch) > 0.22 else { return }
         spaces.step(scrollAccum > 0 ? 1 : -1)
-        scrollAccum = 0; lastScrollSwitch = Date()
+        scrollAccum = 0; lastScrollSwitch = now
     }
 
     /// `restoreFocus: false` when closing because something else was just opened (it keeps the focus).

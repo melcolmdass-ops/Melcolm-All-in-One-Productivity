@@ -535,7 +535,7 @@ struct NowPlayingPage: View {
             }
             ForEach(list, id: \.id) { r in
                 PlayerRow(title: r.title.isEmpty ? r.browser : r.title,
-                          artist: r.isNative ? "\(r.browser) · \(playing.isPlaying(r) ? "Playing" : "Paused")" : (r.artist.isEmpty ? r.browser : "\(r.artist) · \(r.browser)"),
+                          artist: r.isNative ? (r.artist.isEmpty ? "\(r.browser) · \(playing.isPlaying(r) ? "Playing" : "Paused")" : "\(r.artist) · \(r.browser)") : (r.artist.isEmpty ? r.browser : "\(r.artist) · \(r.browser)"),
                           art: playing.thumbs[r.artwork] ?? (r.id == playing.mainResult?.id ? playing.artwork : nil),
                           icon: r.isNative ? BrowserMedia.appIcon(r) : nil, badge: BrowserMedia.appIcon(r),
                           playing: playing.isPlaying(r), position: r.position, duration: r.duration,
