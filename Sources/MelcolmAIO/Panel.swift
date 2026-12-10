@@ -528,13 +528,16 @@ struct NowPlayingPage: View {
         VStack(spacing: 8) {
             if !browserMain {
                 PlayerRow(title: playing.title, artist: playing.artist, art: playing.artwork, icon: playing.appIcon,
+                          badge: playing.artwork != nil ? playing.appIcon : nil,
                           playing: playing.playing, position: playing.position, duration: playing.duration,
                           open: playing.openApp, prev: playing.previous, play: playing.playPause, next: playing.next,
                           seek: playing.seek)
             }
             ForEach(list, id: \.id) { r in
-                PlayerRow(title: r.title, artist: r.artist.isEmpty ? r.browser : r.artist,
-                          art: playing.thumbs[r.artwork] ?? (r.id == playing.mainResult?.id ? playing.artwork : nil), icon: nil,
+                PlayerRow(title: r.title.isEmpty ? r.browser : r.title,
+                          artist: r.isNative ? "\(r.browser) · \(playing.isPlaying(r) ? "Playing" : "Paused")" : (r.artist.isEmpty ? r.browser : "\(r.artist) · \(r.browser)"),
+                          art: playing.thumbs[r.artwork] ?? (r.id == playing.mainResult?.id ? playing.artwork : nil),
+                          icon: r.isNative ? BrowserMedia.appIcon(r) : nil, badge: BrowserMedia.appIcon(r),
                           playing: playing.isPlaying(r), position: r.position, duration: r.duration,
                           open: { playing.show(r) }, prev: { playing.skip(r, forward: false) },
                           play: { playing.toggle(r) }, next: { playing.skip(r, forward: true) },
@@ -560,6 +563,7 @@ struct NowPlayingPage: View {
 /// One player, compact: artwork, title, artist, then Previous / Play / Next. Every player looks the same.
 struct PlayerRow: View {
     let title: String; let artist: String; let art: NSImage?; let icon: NSImage?
+    var badge: NSImage? = nil          // the logo of the app it is playing in
     let playing: Bool; let position: Double; let duration: Double
     let open: () -> Void; let prev: () -> Void; let play: () -> Void; let next: () -> Void
     var seek: ((Double) -> Void)? = nil
@@ -576,6 +580,12 @@ struct PlayerRow: View {
                     .frame(width: 46, height: 46).background(Color(white: 0.16))
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .contentShape(Rectangle())
+                    .overlay(alignment: .bottomTrailing) {
+                        if let badge {
+                            Image(nsImage: badge).resizable().frame(width: 20, height: 20)
+                                .shadow(color: .black.opacity(0.5), radius: 2).offset(x: 6, y: 6)
+                        }
+                    }
                 }.buttonStyle(PressStyle()).help("Open it")
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title.isEmpty ? "Not playing" : title).font(.system(size: 13, weight: .bold)).lineLimit(1)

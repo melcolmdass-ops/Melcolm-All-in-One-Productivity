@@ -39,8 +39,9 @@ final class IslandState: ObservableObject {
         var value: Double? = nil
         var image: NSImage? = nil
         var kind: Kind = .text
+        var rows = 1            // media bar: one row per player that is playing
         enum Kind { case text, volumeBrightness, shortcuts, media }
-        var height: CGFloat { kind == .text ? AppDelegate.peekHeight : 40 }
+        var height: CGFloat { kind == .text ? AppDelegate.peekHeight : kind == .media ? 40 * CGFloat(max(1, rows)) : 40 }
     }
 }
 
@@ -517,7 +518,7 @@ final class Island: NSObject {
             // either (that re-measured the bar ~8 times a second and made everything stutter).
             app.timer.objectWillChange.receive(on: RunLoop.main).map { [weak self] _ in self?.timer.isActive ?? false }
                 .removeDuplicates().map { _ in "timer" }.eraseToAnyPublisher(),
-            app.playing.objectWillChange.receive(on: RunLoop.main).map { [weak self] _ in "\(self?.playing.playing ?? false)|\(self?.playing.title ?? "")" }
+            app.playing.objectWillChange.receive(on: RunLoop.main).map { [weak self] _ in "\(self?.playing.playing ?? false)|\(self?.playing.title ?? "")|\(self?.playing.hoverCards.count ?? 0)" }
                 .removeDuplicates().map { _ in "playing" }.eraseToAnyPublisher(),
             app.sound.$micInUse.removeDuplicates().map { _ in "mic" }.eraseToAnyPublisher(),
             app.focus.$active.removeDuplicates().map { _ in "focus" }.eraseToAnyPublisher(),
@@ -527,6 +528,11 @@ final class Island: NSObject {
         .sink { [weak self] why in
             guard let self else { return }
             if why == "defaults", !Prefs.changed("island-\(screenID)") { return }
+            // Another player started or stopped while the hover bar is showing: add or remove its row.
+            if why == "playing", hoverPeek, state.peek?.kind == .media {
+                let n = max(1, playing.hoverCards.count)
+                if state.peek?.rows != n { state.peek?.rows = n }
+            }
             relayout()
         }
         .store(in: &bag)
@@ -693,6 +699,8 @@ final class Island: NSObject {
     /// Shows a short pop-up under the bar. `for: 0` keeps it until hover ends.
     func peek(_ p: IslandState.Peek, for seconds: Double = 3) {
         guard !state.expanded else { return }
+        // A song change or volume pop-up must not replace the hover bar you are using (that swallowed your click).
+        if seconds > 0, hoverPeek, let k = state.peek?.kind, k != .text { return }
         peekToken += 1; let token = peekToken
         state.peek = p
         relayout()
@@ -725,11 +733,11 @@ final class Island: NSObject {
     var hoverBar: IslandState.Peek {
         var mode = Prefs.d.string(forKey: "hoverBarMode") ?? "smart"
         // Smart: music controls while a song plays, otherwise the one-line summary.
-        if mode == "smart" { mode = playing.playing && !timer.isActive ? "media" : "summary" }
+        if mode == "smart" { mode = playing.anyPlaying && !timer.isActive ? "media" : "summary" }
         switch mode {
         case "volumeBrightness": return .init(text: "", icon: "", kind: .volumeBrightness)
         case "shortcuts": return .init(text: "", icon: "", kind: .shortcuts)
-        case "media": return .init(text: "", icon: "", kind: .media)
+        case "media": return .init(text: "", icon: "", kind: .media, rows: playing.hoverCards.count)
         default: return summary
         }
     }

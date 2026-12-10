@@ -976,18 +976,50 @@ struct ShortcutsBar: View {
 struct MediaBar: View {
     @EnvironmentObject var playing: NowPlayingModel
     var body: some View {
-        HStack(spacing: 10) {
-            Group {
-                if let a = playing.artwork { Image(nsImage: a).resizable().aspectRatio(contentMode: .fill) }
-                else { Image(systemName: "music.note").foregroundStyle(accent) }
-            }.frame(width: 24, height: 24).clipShape(RoundedRectangle(cornerRadius: 5))
-            Text(playing.title.isEmpty ? "Not playing" : playing.title).font(.system(size: 11, weight: .semibold)).lineLimit(1)
-            Spacer(minLength: 0)
-            MediaButton(icon: "backward.fill") { playing.previous() }
-            MediaButton(icon: playing.playing ? "pause.fill" : "play.fill") { playing.playPause() }
-            MediaButton(icon: "forward.fill") { playing.next() }
+        let cards = playing.hoverCards
+        VStack(spacing: 0) {
+            if cards.isEmpty {
+                HStack(spacing: 10) {
+                    Image(systemName: "music.note").foregroundStyle(accent).frame(width: 24, height: 24)
+                    Text("Not playing").font(.system(size: 11, weight: .semibold)).lineLimit(1)
+                    Spacer(minLength: 0)
+                    MediaButton(icon: "backward.fill") { playing.previous() }
+                    MediaButton(icon: "play.fill") { playing.playPause() }
+                    MediaButton(icon: "forward.fill") { playing.next() }
+                }.padding(.horizontal, 14).frame(height: 40)
+            }
+            // Everything that is playing, each with its own controls.
+            ForEach(cards) { c in MediaBarRow(card: c) }
         }
-        .padding(.horizontal, 14).foregroundStyle(.white.opacity(0.92))
+        .foregroundStyle(.white.opacity(0.92))
+    }
+}
+
+/// One player in the hover bar: artwork with the logo of its app, name, and its own controls.
+struct MediaBarRow: View {
+    let card: NowPlayingModel.MediaCard
+    var body: some View {
+        HStack(spacing: 10) {
+            Button(action: card.open) {
+                Group {
+                    if let a = card.art { Image(nsImage: a).resizable().aspectRatio(contentMode: .fill) }
+                    else if let i = card.icon { Image(nsImage: i).resizable().padding(2) }
+                    else { Image(systemName: "music.note").foregroundStyle(accent) }
+                }.frame(width: 26, height: 26).clipShape(RoundedRectangle(cornerRadius: 5))
+                    .overlay(alignment: .bottomTrailing) {
+                        if card.art != nil, let i = card.icon { Image(nsImage: i).resizable().frame(width: 13, height: 13).offset(x: 4, y: 4) }
+                    }
+            }.buttonStyle(PressStyle()).help("Open \(card.subtitle)")
+            VStack(alignment: .leading, spacing: 0) {
+                Text(card.title).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+                Text(card.subtitle).font(.system(size: 9.5)).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            MediaButton(icon: "backward.fill", action: card.prev)
+            MediaButton(icon: card.playing ? "pause.fill" : "play.fill", action: card.play)
+            MediaButton(icon: "forward.fill", action: card.next)
+        }
+        .padding(.horizontal, 14).frame(height: 40)
     }
 }
 
