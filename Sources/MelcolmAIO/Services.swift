@@ -683,7 +683,11 @@ final class NowPlayingModel: ObservableObject {
                                  open: { self.show(r) }, prev: { self.skip(r, forward: false) }, play: { self.toggle(r) }, next: { self.skip(r, forward: true) }))
         }
         let on = all.filter(\.playing)
-        return Array((on.isEmpty ? Array(all.prefix(1)) : on).prefix(3))
+        let shown = on.isEmpty ? Array(all.prefix(1)) : on
+        // Favourite players (Settings ▸ Hover bar ▸ Favourite players) come first.
+        let favs = (Prefs.d.string(forKey: "pinnedPlayers") ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces).lowercased() }.filter { !$0.isEmpty }
+        func rank(_ c: MediaCard) -> Int { favs.firstIndex { c.subtitle.lowercased().contains($0) } ?? favs.count }
+        return Array(shown.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element).prefix(3))
     }
     var anyPlaying: Bool { playing || others.contains { isPlaying($0) } }
 

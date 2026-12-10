@@ -33,6 +33,8 @@ enum Prefs {
         "iconClick": "app",            // app = open that app, space = only go to the Space
         // Mouse
         "hoverToOpen": false,
+        "reduceMotion": false,         // no sliding between pages (also follows macOS Reduce Motion)
+        "pinnedPlayers": "",           // favourite players, comma separated, shown first on the hover bar
         "hoverPeek": true,             // rest on the island to open the hover bar
         "hoverBarMode": "smart",       // smart / summary / volumeBrightness / shortcuts / media
         // Pop-ups under the island when something happens
