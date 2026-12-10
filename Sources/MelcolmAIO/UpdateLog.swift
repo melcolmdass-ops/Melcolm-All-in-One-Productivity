@@ -24,6 +24,15 @@ enum UpdateLog {
 
     /// Newest first.
     static let all: [AppUpdate] = [
+        AppUpdate(version: "2.68", date: "December 10th, 2026", title: "Instant player: the hover bar answers the moment you press",
+                  improvements: [
+                      "Next, back and play/pause on the hover bar now show at once: the button flips, the time goes back to the start, and the new song's name appears as soon as the player has it (it used to take a few seconds).",
+                      "Pressing next or back no longer waits for the player, so nothing freezes.",
+                      "Everything opens and closes faster: the open panel, the hover bar, hovering on and off, and the Home scroll bar now only shows while you scroll.",
+                  ],
+                  fixes: [],
+                  features: [],
+                  icons: ["forward.fill", "bolt.fill"], tint: green),
         AppUpdate(version: "2.67", date: "December 10th, 2026", title: "A narrower closed bar",
                   improvements: [
                       "While music plays, the closed bar shows just the song's icon (its artwork) instead of the name and wave, so the bar is much narrower and stays clear of the menu bar items.",

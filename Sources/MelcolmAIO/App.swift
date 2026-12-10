@@ -761,8 +761,8 @@ final class Island: NSObject {
 
     func endPeek() {
         guard state.peek != nil else { return }
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) { state.peek = nil }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.relayout() }
+        withAnimation(.spring(response: 0.2, dampingFraction: 0.92)) { state.peek = nil }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.relayout() }
     }
 
     private func objectWillChangeIsland() { state.objectWillChange.send() }
@@ -833,7 +833,7 @@ final class Island: NSObject {
             guard inside, Prefs.bool("hoverPeek"), !state.expanded, !hoverPeek else { return }
             hoverPeek = true; peek(hoverBar, for: 0)
             hoverWatch?.invalidate()
-            hoverWatch = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { [weak self] t in
+            hoverWatch = Timer.scheduledTimer(withTimeInterval: 0.07, repeats: true) { [weak self] t in
                 guard let self else { t.invalidate(); return }
                 let m = NSEvent.mouseLocation
                 if state.expanded || !hoverPeek { t.invalidate(); return }
@@ -841,7 +841,7 @@ final class Island: NSObject {
             }
             return
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + (inside ? 0.18 : 0.4)) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + (inside ? 0.1 : 0.25)) { [weak self] in
             guard let self, hovering == inside else { return }
             if inside, !state.expanded { openedByHover = true; setExpanded(true) }
             else if !inside, state.expanded, openedByHover { openedByHover = false; setExpanded(false) }
@@ -888,8 +888,8 @@ final class Island: NSObject {
             state.peek = nil; hoverPeek = false; hoverWatch?.invalidate()
             panel.setFrame(frame(expanded: true), display: true)
             // Animate first; the slow refreshes (browser scan etc.) wait until the panel is already moving.
-            withAnimation(.spring(response: 0.42, dampingFraction: 0.84, blendDuration: 0.1)) { state.expanded = true }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.42) { [weak self] in
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.86, blendDuration: 0.05)) { state.expanded = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
                 guard let self, state.expanded else { return }
                 sound.refresh(); system.refresh(); playing.refresh()
             }
@@ -903,8 +903,8 @@ final class Island: NSObject {
             if panel.isKeyWindow { panel.resignKey(); if restoreFocus { previousApp?.activate() }; previousApp = nil }
             // The same motion as opening, in reverse: the panel shrinks back up into the notch.
             // The page only resets to Home once it is out of sight, so nothing swaps while it closes.
-            withAnimation(.spring(response: 0.36, dampingFraction: 0.95)) { state.expanded = false }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.38) { [weak self] in
+            withAnimation(.spring(response: 0.26, dampingFraction: 0.95)) { state.expanded = false }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { [weak self] in
                 guard let self, !state.expanded, closeToken == token else { return }
                 state.page = .home
                 panel.setFrame(frame(expanded: false), display: true)

@@ -554,13 +554,23 @@ final class NowPlayingModel: ObservableObject {
     }
     func skip(_ r: BrowserMedia.Result, forward: Bool) {
         let b = forward ? ax[r.id]?.found.next : ax[r.id]?.found.prev
-        var viaSystem = false
-        if r.isNative, b == nil, SystemNowPlaying.shared.track?.bundle == r.bundle, SystemNowPlaying.shared.available {
-            SystemNowPlaying.shared.send(forward ? 4 : 5); viaSystem = true
+        // The bar answers at once: it shows "playing" and the time back at the start, while the player catches up.
+        pressedAt[r.id] = Date()
+        setShown(r.id, playing: true)
+        if let i = others.firstIndex(where: { $0.id == r.id }) { others[i].position = 0 }
+        if mainID == r.id { position = 0 }
+        let count = others.count
+        // The slow part (talking to the player) runs in the background, so the bar never waits for it.
+        browserQueue.async { [weak self] in
+            guard let self else { return }
+            var viaSystem = false
+            if r.isNative, b == nil, SystemNowPlaying.shared.track?.bundle == r.bundle, SystemNowPlaying.shared.available {
+                SystemNowPlaying.shared.send(forward ? 4 : 5); viaSystem = true
+            }
+            let done = viaSystem || (r.isNative ? (WebAX.press(b) || NativeMedia.command(r, forward ? "next track" : "previous track"))
+                                  : (BrowserMedia.skip(r, forward: forward) || WebAX.press(b)))
+            if !done && count <= 1 { Self.mediaKey(forward ? 17 : 18) }
         }
-        let done = viaSystem || (r.isNative ? (WebAX.press(b) || NativeMedia.command(r, forward ? "next track" : "previous track"))
-                              : (BrowserMedia.skip(r, forward: forward) || WebAX.press(b)))
-        if !done && others.count <= 1 { Self.mediaKey(forward ? 17 : 18) }
         later()
     }
 
@@ -653,8 +663,8 @@ final class NowPlayingModel: ObservableObject {
         if app == "Browser", let r = mainResult { toggle(r); return }
         Self.mediaKey(16); playing.toggle(); later()
     }
-    func next() { if app == "Browser", let r = mainResult { skip(r, forward: true) } else { Self.mediaKey(17); later() } }
-    func previous() { if app == "Browser", let r = mainResult { skip(r, forward: false) } else { Self.mediaKey(18); later() } }
+    func next() { if app == "Browser", let r = mainResult { skip(r, forward: true) } else { Self.mediaKey(17); playing = true; position = 0; later() } }
+    func previous() { if app == "Browser", let r = mainResult { skip(r, forward: false) } else { Self.mediaKey(18); playing = true; position = 0; later() } }
     func openApp() {
         openedOutside()
         if app == "Browser" { if let r = mainResult { BrowserMedia.show(r) } else { BrowserMedia.focusPlayingBrowser() }; return }
@@ -692,9 +702,17 @@ final class NowPlayingModel: ObservableObject {
     var anyPlaying: Bool { playing || others.contains { isPlaying($0) } }
 
     private var lastAction = Date.distantPast
+    /// After a press (play, next, back) look again several times in the first seconds, so the new song or state
+    /// shows the moment the player has it, instead of waiting for the slow 3-second refresh.
     private func later() {
         lastAction = Date()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { BackgroundScript.expire(prefix: "player."); self.refresh() }
+        axRetries = 0
+        for (i, t) in [0.08, 0.2, 0.4, 0.7, 1.1, 1.7, 2.6].enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + t) {
+                if i < 4 { BackgroundScript.expire(prefix: "player.") }
+                self.refresh()
+            }
+        }
     }
 
     private static func mediaKey(_ key: Int32) {

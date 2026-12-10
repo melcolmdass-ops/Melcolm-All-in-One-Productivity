@@ -336,7 +336,8 @@ struct HomePage: View {
             }
            }.padding(.trailing, 2)
           }
-          .scrollIndicators(.visible)
+          .scrollIndicators(.automatic)
+          .scrollBounceBehavior(.basedOnSize)
         }
     }
 
