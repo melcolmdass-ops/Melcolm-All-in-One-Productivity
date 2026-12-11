@@ -1279,10 +1279,11 @@ struct DraggingSettings: View {
     @AppStorage("dragSpaces") var barDrag = true
     @AppStorage("optionDrag") var optionDrag = true
     @AppStorage("dragModifier") var modifier = "option"
+    var part = "Hold & drag"
 
     var body: some View {
         VStack(spacing: 12) {
-            Card {
+            if part == "Hold & drag" { Card {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: "macwindow.and.cursorarrow").font(.system(size: 16, weight: .semibold)).foregroundStyle(accent)
@@ -1308,9 +1309,9 @@ struct DraggingSettings: View {
                         }.labelsHidden().pickerStyle(.segmented).frame(width: 300)
                     }.opacity(optionDrag ? 1 : 0.45).disabled(!optionDrag)
                 }
-            }.jumpAnchor("drag.hold")
-            DragZonesCard().jumpAnchor("drag.snap")
-            DragSpacesCard().jumpAnchor("drag.bar")
+            }.jumpAnchor("drag.hold") }
+            if part == "Snap" { DragZonesCard().jumpAnchor("drag.snap") }
+            if part == "On the bar" { DragSpacesCard().jumpAnchor("drag.bar") }
         }
     }
 }

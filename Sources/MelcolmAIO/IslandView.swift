@@ -379,7 +379,7 @@ struct Card<Content: View>: View {
 struct SettingsTab: View {
     /// The old pages: each one now a section inside a tab (their pictures live in SettingsVisuals).
     enum Section: String, CaseIterable { case notifications = "Notifications", general = "General", commands = "Commands", bar = "Bar", display = "Display on bar", spaces = "Spaces", dragging = "Dragging", mouse = "Mouse", hover = "Hover bar", panel = "Pages", pageBar = "Page bar", utility = "Utility Bar", focus = "Focus Workflows", feedback = "Feedback & Pop-ups", colors = "Colors", look = "Display", rules = "Master Rules", updates = "Update Log" }
-    /// Seven tabs, no sub-tabs: each one scrolls, in clearly named sections.
+    /// Seven tabs; most split into sub-tabs, each a clearly named section.
     enum Page: String, CaseIterable {
         case mainBar = "Pre-hover Bar", pages = "Pages", display = "Display & Colors", mouse = "Mouse & Pop-ups", dragging = "Dragging", notifications = "Notifications", general = "General"
         var icon: String {
@@ -441,6 +441,24 @@ struct SettingsTab: View {
         ("Keyboard shortcuts (commands)", .general, "Keyboard shortcuts"),
         ("Update Log: what's new", .general, "About"), ("Master Rules", .general, "About"), ("Reset all settings", .general, "Danger zone"), ("Quit Melcolm", .general, "Danger zone"),
     ]
+    /// Which sub-tab holds a searchable setting, so a search jump opens the right one.
+    static func selectSub(_ page: Page, _ anchor: String) {
+        let sub: String?
+        switch page {
+        case .mainBar:
+            sub = ["Show on every display", "Height", "Icon size"].contains(anchor) ? "Size" : anchor == "Beside the arrow" ? "Beside arrow" : "Spaces"
+        case .display:
+            sub = anchor == "Colours" ? "Colours" : ["Box style", "Space reminder"].contains(anchor) ? "Look" : "Words"
+        case .mouse:
+            sub = anchor == "Hover bar" ? "Hover bar" : ["Open the whole panel on hover", "Scroll on the island to change Space", "Close when clicking elsewhere"].contains(anchor) ? "Mouse" : "Pop-ups"
+        case .dragging:
+            sub = anchor == "drag.snap" ? "Snap" : anchor == "drag.bar" ? "On the bar" : "Hold & drag"
+        case .general:
+            sub = anchor == "Keyboard shortcuts" ? "Shortcuts" : ["About", "Danger zone"].contains(anchor) ? "About" : "Start up"
+        default: sub = nil
+        }
+        if let sub { UserDefaults.standard.set(sub, forKey: "sub." + page.rawValue) }
+    }
     @AppStorage("settingsPage") var page = Page.mainBar.rawValue
     @AppStorage("settingsSearch") var search = ""
     @AppStorage("aboutOpen") var aboutOpen = ""
@@ -508,7 +526,10 @@ struct SettingsTab: View {
                 case .pages: pagesTab
                 case .display: displayTab
                 case .mouse: mouseTab
-                case .dragging: section("Dragging", "hand.draw.fill") { DraggingSettings() }
+                case .dragging:
+                    SubTabs(Page.dragging.rawValue, ["Hold & drag", "Snap", "On the bar"]) { sub in
+                        section(sub, "hand.draw.fill") { DraggingSettings(part: sub) }
+                    }
                 case .notifications: section("Which notifications show", "bell.badge.fill", reset: ["notifMode", "notifPick"]) { NotificationSettings() }
                 case .general: generalTab
                 }
@@ -546,7 +567,7 @@ struct SettingsTab: View {
                 }
                 ForEach(Array(hits.enumerated()), id: \.offset) { i, h in
                     if i > 0 { Hairline() }
-                    Button { page = h.1.rawValue; search = ""; SettingsJump.shared.go(h.2) } label: {
+                    Button { page = h.1.rawValue; search = ""; Self.selectSub(h.1, h.2); SettingsJump.shared.go(h.2) } label: {
                         HStack(spacing: 8) {
                             Image(systemName: h.1.icon).font(.system(size: 11, weight: .bold)).foregroundStyle(accent).frame(width: 18)
                             Text(h.0).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
@@ -563,18 +584,28 @@ struct SettingsTab: View {
     // MARK: the seven tabs
 
     @ViewBuilder var mainBarTab: some View {
-        section("Size and displays", "arrow.up.left.and.arrow.down.right", reset: ["islandSize", "heightMode", "customHeight", "allDisplays"]) { bar }
-        section("Spaces", "square.stack.3d.up.fill", reset: ["indicatorStyle", "showNumbers", "showAppIcons", "dimOthers", "iconClick", "classicSwitching"]) { spacesPage }
-        section("Beside the arrow", "chevron.up.circle.fill") { displayPage }
+        SubTabs(Page.mainBar.rawValue, ["Size", "Spaces", "Beside arrow"]) { sub in
+            switch sub {
+            case "Size": section("Size and displays", "arrow.up.left.and.arrow.down.right", reset: ["islandSize", "heightMode", "customHeight", "allDisplays"]) { bar }
+            case "Spaces": section("Spaces", "square.stack.3d.up.fill", reset: ["indicatorStyle", "showNumbers", "showAppIcons", "dimOthers", "iconClick", "classicSwitching"]) { spacesPage }
+            default: section("Beside the arrow", "chevron.up.circle.fill") { displayPage }
+            }
+        }
     }
 
     /// Everything about how it looks, in one place.
     @ViewBuilder var displayTab: some View {
-        section("Colours", "paintpalette.fill") { ColorsPage() }
-        section("Box style", "square.on.square", reset: ["boxStyle"]) { DisplayLookPage(part: "box") }
-        section("Space reminder", "arrow.left.arrow.right", reset: ["showSpaceHint"]) { DisplayLookPage(part: "hint") }
-        section("Hints and small print", "text.bubble.fill", reset: ["showSpaceHint", "hint.artwork", "hint.links", "hint.pictures", "hintsAutoHide"]) { HintSettings() }
-        section("Area names", "textformat", reset: ["labelMain", "labelPageBar", "labelUtility"]) { DisplayLookPage(part: "names") }
+        SubTabs(Page.display.rawValue, ["Colours", "Look", "Words"]) { sub in
+            switch sub {
+            case "Colours": section("Colours", "paintpalette.fill") { ColorsPage() }
+            case "Look":
+                section("Box style", "square.on.square", reset: ["boxStyle"]) { DisplayLookPage(part: "box") }
+                section("Space reminder", "arrow.left.arrow.right", reset: ["showSpaceHint"]) { DisplayLookPage(part: "hint") }
+            default:
+                section("Hints and small print", "text.bubble.fill", reset: ["showSpaceHint", "hint.artwork", "hint.links", "hint.pictures", "hintsAutoHide"]) { HintSettings() }
+                section("Area names", "textformat", reset: ["labelMain", "labelPageBar", "labelUtility"]) { DisplayLookPage(part: "names") }
+            }
+        }
     }
 
     @ViewBuilder var pagesTab: some View {
@@ -582,18 +613,26 @@ struct SettingsTab: View {
     }
 
     @ViewBuilder var mouseTab: some View {
-        section("Mouse", "cursorarrow", reset: ["hoverToOpen", "scrollSwitches", "closeOnClickOutside", "reduceMotion", "appearance"]) { mouse }
-        section("Hover bar", "rectangle.bottomhalf.inset.filled", reset: ["hoverPeek", "hoverBarMode", "pinnedPlayers"]) { hoverPage }
-        section("Pop-ups", "bubble.left.fill", reset: ["liveActivities", "popSong", "popOutput", "popTimer", "popCharge", "popBattery", "popFocus", "popSpace", "focusDonePopup", "keyBlockPopup"]) {
-            popupsPage
-            Hairline().padding(.vertical, 4)
-            FeedbackPage()
+        SubTabs(Page.mouse.rawValue, ["Mouse", "Hover bar", "Pop-ups"]) { sub in
+            switch sub {
+            case "Mouse": section("Mouse", "cursorarrow", reset: ["hoverToOpen", "scrollSwitches", "closeOnClickOutside", "reduceMotion", "appearance"]) { mouse }
+            case "Hover bar": section("Hover bar", "rectangle.bottomhalf.inset.filled", reset: ["hoverPeek", "hoverBarMode", "pinnedPlayers"]) { hoverPage }
+            default:
+                section("Pop-ups", "bubble.left.fill", reset: ["liveActivities", "popSong", "popOutput", "popTimer", "popCharge", "popBattery", "popFocus", "popSpace", "focusDonePopup", "keyBlockPopup"]) {
+                    popupsPage
+                    Hairline().padding(.vertical, 4)
+                    FeedbackPage()
+                }
+            }
         }
     }
 
     @ViewBuilder var generalTab: some View {
-        section("Start up and permissions", "power", reset: []) { general }
-        section("Keyboard shortcuts", "command", reset: []) { commandsPage }
+        SubTabs(Page.general.rawValue, ["Start up", "Shortcuts", "About"]) { sub in
+        switch sub {
+        case "Start up": section("Start up and permissions", "power", reset: []) { general }
+        case "Shortcuts": section("Keyboard shortcuts", "command", reset: []) { commandsPage }
+        default:
         section("About", "info.circle.fill") {
             row("Version") { Text("v2.69").foregroundStyle(.secondary) }
             aboutRow("What's new (Update Log)", "updates") { UpdateLogPage() }
@@ -617,6 +656,8 @@ struct SettingsTab: View {
                 row("Reset all settings") { LinkButton("Reset…") { confirmReset = true } }
             }
             row("Quit Melcolm") { LinkButton("Quit") { NSApp.terminate(nil) } }
+        }
+        }
         }
     }
 
@@ -1357,4 +1398,33 @@ extension View {
 final class SystemTheme: ObservableObject {
     static let shared = SystemTheme()
     @Published var light = Appearance.systemIsLight
+}
+
+/// Small tab row inside a Settings tab: shows one group of that tab's settings at a time.
+struct SubTabs<C: View>: View {
+    let items: [String]
+    @AppStorage var sel: String
+    let content: (String) -> C
+    init(_ key: String, _ items: [String], @ViewBuilder content: @escaping (String) -> C) {
+        self.items = items; self.content = content
+        _sel = AppStorage(wrappedValue: items[0], "sub." + key)
+    }
+    var body: some View {
+        let cur = items.contains(sel) ? sel : items[0]
+        VStack(spacing: 10) {
+            HStack(spacing: 4) {
+                ForEach(items, id: \.self) { n in
+                    let on = n == cur
+                    Button { sel = n } label: {
+                        Text(n).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                            .foregroundStyle(on ? .white : .white.opacity(0.55))
+                            .frame(maxWidth: .infinity).frame(height: 24)
+                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(on ? Color(white: 0.24) : Color(white: 0.1)))
+                            .contentShape(Rectangle())
+                    }.buttonStyle(PressStyle())
+                }
+            }
+            content(cur)
+        }
+    }
 }
