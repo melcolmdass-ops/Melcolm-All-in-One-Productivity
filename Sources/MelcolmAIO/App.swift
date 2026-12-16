@@ -86,6 +86,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if UserDefaults.standard.bool(forKey: "debugSpacesDry") { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { Tiler.minimizeSpaces(dry: true) } }
         Prefs.register()
+        LicenseModel.shared.start()
+        Updater.shared.start()
         Tiler.watch()
         NSApp.setActivationPolicy(.accessory)
         rebuildIslands()
@@ -883,6 +885,8 @@ final class Island: NSObject {
 
     /// `restoreFocus: false` when closing because something else was just opened (it keeps the focus).
     func setExpanded(_ open: Bool, restoreFocus: Bool = true) {
+        // Trial over and no license: open the license window instead of the panel.
+        if open, LicenseModel.shared.isBlocked { LicenseWindow.show(); return }
         closeToken += 1; let token = closeToken
         if open {
             state.peek = nil; hoverPeek = false; hoverWatch?.invalidate()

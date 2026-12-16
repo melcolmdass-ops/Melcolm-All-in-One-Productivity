@@ -439,7 +439,8 @@ struct SettingsTab: View {
         ("Accessibility permission", .general, "perm.ax"), ("Full Disk Access permission (notifications)", .general, "perm.fda"),
         ("Screen Recording permission", .general, "perm.screen"), ("Chrome control permission (music)", .general, "perm.chrome"), ("Location permission (Wi-Fi names)", .general, "perm.loc"),
         ("Keyboard shortcuts (commands)", .general, "Keyboard shortcuts"),
-        ("Update Log: what's new", .general, "About"), ("Master Rules", .general, "About"), ("Reset all settings", .general, "Danger zone"), ("Quit Melcolm", .general, "Danger zone"),
+        ("Update Log: what's new", .general, "About"), ("Master Rules", .general, "About"),
+        ("License and trial", .general, "About"), ("Check for updates", .general, "About"), ("Open-source credits", .general, "About"), ("Reset all settings", .general, "Danger zone"), ("Quit Melcolm", .general, "Danger zone"),
     ]
     /// Which sub-tab holds a searchable setting, so a search jump opens the right one.
     static func selectSub(_ page: Page, _ anchor: String) {
@@ -534,7 +535,7 @@ struct SettingsTab: View {
                 case .general: generalTab
                 }
             }
-            Text("Melcolm All-in-One Productivity · v2.69").font(.system(size: 10)).foregroundStyle(.tertiary)
+            Text("Melcolm All-in-One Productivity · v2.70").font(.system(size: 10)).foregroundStyle(.tertiary)
         }
         .font(.system(size: 12))
         .toggleStyle(.switch).controlSize(.small)
@@ -634,9 +635,15 @@ struct SettingsTab: View {
         case "Shortcuts": section("Keyboard shortcuts", "command", reset: []) { commandsPage }
         default:
         section("About", "info.circle.fill") {
-            row("Version") { Text("v2.69").foregroundStyle(.secondary) }
+            row("Version") { Text("v2.70").foregroundStyle(.secondary) }
             aboutRow("What's new (Update Log)", "updates") { UpdateLogPage() }
             aboutRow("Master Rules (always on)", "rules") { MasterRulesPage() }
+            row("License") { LinkButton(LicenseModel.shared.summary) { LicenseWindow.show() } }
+            row("Check for updates") { LinkButton("Check now") { Updater.shared.check(manual: true) } }
+            row("Check for updates automatically") { Toggle("", isOn: Binding(get: { Updater.auto }, set: { Updater.auto = $0 })).labelsHidden() }
+            row("Open-source credits") { LinkButton("Open") {
+                if let u = Bundle.main.url(forResource: "THIRD_PARTY_NOTICES", withExtension: "md") { NSWorkspace.shared.open(u) }
+            } }
         }
         section("Danger zone", "exclamationmark.triangle.fill") {
             if confirmReset {

@@ -24,6 +24,17 @@ enum UpdateLog {
 
     /// Newest first.
     static let all: [AppUpdate] = [
+        AppUpdate(version: "2.70", date: "December 15th, 2026", title: "Ready to sell: free trial, license and update checks",
+                  improvements: [
+                      "Settings ▸ General ▸ About now shows your license, a Check for updates button, an automatic-check switch and the open-source credits.",
+                  ],
+                  fixes: [],
+                  features: [
+                      "14-day free trial. After it, the bar opens the License window until a key is activated (a key works on a few Macs, and you can free a seat to move it).",
+                      "The app checks once a day if a newer version exists and offers to open the download page. It never installs anything by itself.",
+                      "A licensed Mac keeps working for 7 days with no internet.",
+                  ],
+                  icons: ["key.fill", "arrow.down.circle.fill"], tint: blue),
         AppUpdate(version: "2.69", date: "December 10th, 2026", title: "Hover bar buttons are instant again",
                   improvements: [],
                   fixes: [

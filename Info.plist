@@ -13,9 +13,11 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.69</string>
+	<string>2.70</string>
 	<key>CFBundleVersion</key>
-	<string>51</string>
+	<string>52</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>Copyright © 2026 REPLACE_LEGAL_NAME. Includes code from WhichSpace (MIT) and mediaremote-adapter (BSD-3). See THIRD_PARTY_NOTICES.md.</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSUIElement</key>
