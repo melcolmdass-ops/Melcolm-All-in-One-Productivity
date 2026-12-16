@@ -7,6 +7,8 @@ APP="build/Melcolm All-in-One.app"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/MelcolmAIO "$APP/Contents/MacOS/MelcolmAIO"
 cp Info.plist "$APP/Contents/Info.plist"
+cp LICENSE "$APP/Contents/Resources/LICENSE-WhichSpace-MIT.txt"
+cp THIRD_PARTY_NOTICES.md "$APP/Contents/Resources/THIRD_PARTY_NOTICES.md"
 # MediaRemote adapter (vendored, BSD-3): reads what's playing in any app. Built with clang,
 # ad-hoc signed BEFORE the app's final codesign. If it fails we warn and carry on.
 build_adapter() {
