@@ -24,6 +24,21 @@ enum UpdateLog {
 
     /// Newest first.
     static let all: [AppUpdate] = [
+        AppUpdate(version: "2.70", date: "December 17th, 2026", title: "Clearer dragging, slimmer bar, steadier player and utility bar",
+                  improvements: [
+                      "Dragging a full-screen app now shows a big banner with two outlined zones, Desktop view and Bar slot. The zone under your pointer lights up and says in plain words what letting go will do.",
+                      "A dashed slot opens on the bar exactly where the app will land.",
+                      "The closed bar is only as wide as what is on it. Each side of the notch is sized on its own, so there is no empty black space and it stays clear of the app's menus (Chrome's File, Edit, View).",
+                      "Settings > General: What's new and Master Rules are now sub-tabs, like the other settings tabs.",
+                  ],
+                  fixes: [
+                      "Utility bar pop-ups (Clock, Sound and Microphone, Wi-Fi and Bluetooth, Battery) always open above the utility bar, inside the open bar, and stay open while you move the mouse into them. Click the button again, click outside, or press Esc to close.",
+                      "Keys (Keyboard Block): if macOS switches the block off for a moment, it is switched back on within half a second. If a permission is missing, the Keys button now says so instead of doing nothing.",
+                      "Play, pause, next and back for Spotify and Music go straight to that app. Jumping in the play bar now works for Spotify, Music and Apple Podcasts. On web players the real player video is picked, so YouTube, YouTube Music and Spotify on the web scrub and pause reliably.",
+                      "Two players with the same length no longer move their play bars together while you drag.",
+                  ],
+                  features: [],
+                  icons: ["hand.draw.fill", "keyboard", "play.fill"], tint: blue),
         AppUpdate(version: "2.69", date: "December 10th, 2026", title: "Hover bar buttons are instant again",
                   improvements: [],
                   fixes: [
@@ -946,6 +961,10 @@ struct MasterRule: Identifiable {
                    detail: "Play, Pause, Next, Back and the play bar on a Now Playing row only ever act on the exact thing that row shows. If the app can't reach that one directly, it does nothing rather than risk starting something else."),
         MasterRule(icon: "keyboard.badge.ellipsis", title: "Setting a hotkey pauses every other shortcut",
                    detail: "While a Custom hotkey is waiting for your keys, all hotkeys, double-taps and the arrow keys are off, so the keys you press only set the new hotkey. Press keys to save it, or click anywhere (or press Esc) to cancel. Everything switches back on straight away."),
+        MasterRule(icon: "slider.horizontal.3", title: "Utility pop-ups open above and stay open",
+                   detail: "A pop-up from the utility bar (Clock, Sound and Microphone, Wi-Fi and Bluetooth, Battery) always opens above the utility bar, never below the menu bar. It stays open while your mouse moves into it, until you click its button again, click outside it, or press Esc."),
+        MasterRule(icon: "arrow.left.and.right.square", title: "The bar never wastes space or covers menus",
+                   detail: "Each side of the notch is only as wide as what it holds. An empty side stays slim, so the bar never reaches over an app's menus (Chrome's File, Edit, View) and shows no empty black space."),
         MasterRule(icon: "rectangle.dashed", title: "A window is never cut off by the edge of the screen",
                    detail: "A window can land in a corner or against an edge, that's fine. What never happens is part of it hanging off the screen. Drop a window anywhere, snap it to a third, a half, a corner or into a Split, Triple or Quad view, and all of it stays visible on the screen you dropped it on. If an app can't get small enough for its spot, it takes a little more room towards the middle instead of sticking out."),
         MasterRule(icon: "arrow.right.circle.fill", title: "One movement, then done",

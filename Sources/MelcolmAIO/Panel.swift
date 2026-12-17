@@ -638,7 +638,7 @@ struct PlayerRow: View {
                     MediaButton(icon: "forward.fill", small: true, action: next)
                 }
             }
-            Scrubber(position: position, duration: duration, seek: seek)
+            Scrubber(position: position, duration: duration, seek: seek, id: title + "|" + artist)
         }
         .padding(.horizontal, 10).padding(.vertical, 9)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(white: 0.105))
@@ -650,16 +650,17 @@ struct PlayerRow: View {
 /// The one play bar being dragged right now, so the knob follows your finger before the jump.
 final class ScrubDrag: ObservableObject {
     static let shared = ScrubDrag()
-    @Published var key: Double?      // the duration of the bar being dragged (identifies it)
+    @Published var key: String?      // which player's bar is being dragged (two players with the same length no longer move together)
     @Published var f: Double = 0
 }
 
 struct Scrubber: View {
     let position: Double; let duration: Double; let seek: ((Double) -> Void)?
+    var id = ""
     @ObservedObject var drag = ScrubDrag.shared
     var body: some View {
         let known = duration > 0
-        let dragging = drag.key == duration && known
+        let dragging = drag.key == id && known
         HStack(spacing: 8) {
             Text(known ? TimerModel.format(dragging ? drag.f * duration : position) : "--:--")
             GeometryReader { g in
@@ -683,14 +684,14 @@ struct Scrubber: View {
                 .highPriorityGesture(DragGesture(minimumDistance: 0)
                     .onChanged { v in
                         guard known, seek != nil, g.size.width > 1 else { return }
-                        drag.key = duration; drag.f = min(1, max(0, v.location.x / g.size.width))
+                        drag.key = id; drag.f = min(1, max(0, v.location.x / g.size.width))
                     }
                     .onEnded { v in
                         guard known, let seek, g.size.width > 1 else { drag.key = nil; return }
                         let to = min(1, max(0, v.location.x / g.size.width)) * duration
                         drag.f = to / duration
                         seek(to)
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if drag.key == duration { drag.key = nil } }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if drag.key == id { drag.key = nil } }
                     })
             }.frame(height: 26)
             Text(known ? TimerModel.format(duration) : "--:--")
