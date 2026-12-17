@@ -556,7 +556,7 @@ struct SettingsTab: View {
                 case .general: generalTab
                 }
             }
-            Text("Melcolm All-in-One Productivity · v2.69").font(.system(size: 10)).foregroundStyle(.tertiary)
+            Text("Melcolm All-in-One Productivity · v2.70").font(.system(size: 10)).foregroundStyle(.tertiary)
         }
         .font(.system(size: 12))
         .toggleStyle(.switch).controlSize(.small)
@@ -658,7 +658,7 @@ struct SettingsTab: View {
         case "Master Rules": section("Master Rules (always on)", "checkmark.shield.fill", reset: []) { MasterRulesPage() }
         default:
         section("About", "info.circle.fill") {
-            row("Version") { Text("v2.69").foregroundStyle(.secondary) }
+            row("Version") { Text("v2.70").foregroundStyle(.secondary) }
         }
         section("Danger zone", "exclamationmark.triangle.fill") {
             if confirmReset {
