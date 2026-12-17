@@ -44,8 +44,10 @@ final class IslandState: ObservableObject {
         var image: NSImage? = nil
         var kind: Kind = .text
         var rows = 1            // media bar: one row per player that is playing
-        enum Kind { case text, volumeBrightness, shortcuts, media }
-        var height: CGFloat { kind == .text ? AppDelegate.peekHeight : kind == .media ? 40 * CGFloat(max(1, rows)) : 40 }
+        var drop: DropZone = .none      // drop banner: which zone the dragged app is over
+        enum DropZone { case none, desktop, slot }
+        enum Kind { case text, volumeBrightness, shortcuts, media, drop }
+        var height: CGFloat { kind == .text ? AppDelegate.peekHeight : kind == .media ? 40 * CGFloat(max(1, rows)) : kind == .drop ? 72 : 40 }
     }
 }
 
@@ -101,7 +103,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         SpaceDragModel.shared.onHint = { [weak self] screen, text in
             guard let i = self?.islands.first(where: { $0.screenID == screen }) ?? self?.islands.first else { return }
-            if let text { i.peek(.init(text: text, icon: "macwindow.and.arrow.down"), for: 0) } else { i.endPeek() }
+            if let text {
+                let zone: IslandState.Peek.DropZone = text.contains("leaves full screen") ? .desktop : text.contains("goes into") ? .slot : .none
+                i.peek(.init(text: text, icon: "macwindow.and.arrow.down", kind: .drop, drop: zone), for: 0)
+            } else { i.endPeek() }
         }
         ArrowKeys.shared.wants = { [weak self] in
             guard let self, let i = self.islands.first(where: { $0.state.expanded }) else { return false }
@@ -677,7 +682,7 @@ final class Island: NSObject {
             set(&state.leftWing, 24 + strip(groups[...]) + 18); set(&state.rightWing, 24 + status + 18)
         }
         set(&state.barHeight, h)
-        let minPeek: CGFloat = state.peek?.kind == .text || state.peek == nil ? 300 : 360
+        let minPeek: CGFloat = state.peek?.kind == .text || state.peek == nil ? 300 : state.peek?.kind == .drop ? 400 : 360
         let baseW = state.collapsedWidth + state.notchWidth
         // Give the hover bar room to breathe, without moving the top bar.
         set(&state.peekExtra, state.peek != nil && baseW < minPeek ? (minPeek - baseW) / 2 : 0)
@@ -747,7 +752,7 @@ final class Island: NSObject {
 
     /// Just the window size for a pop-up (no menu-bar reading or Space measuring), so the hover bar appears at once.
     private func quickPeekLayout() {
-        let minPeek: CGFloat = state.peek?.kind == .text || state.peek == nil ? 300 : 360
+        let minPeek: CGFloat = state.peek?.kind == .text || state.peek == nil ? 300 : state.peek?.kind == .drop ? 400 : 360
         let baseW = state.collapsedWidth + state.notchWidth
         set(&state.peekExtra, state.peek != nil && baseW < minPeek ? (minPeek - baseW) / 2 : 0)
         let f = frame(expanded: false)

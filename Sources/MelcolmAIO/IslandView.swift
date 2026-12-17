@@ -233,8 +233,18 @@ struct SpacesStrip: View {
                         Capsule().fill(BarColor.displayBox.color.opacity(0.35)).frame(width: 1, height: icon * 0.65)
                             .padding(.horizontal, 4)
                     }
+                    let others = fulls.filter { $0.id != drag.dragging }
+                    let slotK: Int? = { if case .slot(let d, let k)? = drag.target, d == g.id { return k }; return nil }()
                     ForEach(fulls, id: \.cellKey) { s in
+                        let j = others.firstIndex(of: s)
                         appCell(g, s, on: s.id == g.currentID, icon: icon, h: h - 2)
+                            // A bright dashed slot shows exactly where the dragged app will land.
+                            .overlay(alignment: .leading) {
+                                if let k = slotK, let j, j == k { dropSlot(h: h - 2).offset(x: -drag.gap) }
+                            }
+                            .overlay(alignment: .trailing) {
+                                if let k = slotK, let j, k == others.count, j == others.count - 1 { dropSlot(h: h - 2).offset(x: drag.gap) }
+                            }
                             .offset(x: drag.shift(s, in: g))
                             .zIndex(drag.dragging == s.id ? 2 : 0)
                             // Moving to another display: fade out at the pointer, grow into its new place.
@@ -245,7 +255,7 @@ struct SpacesStrip: View {
                 .frame(width: Layout.groupWidth(g, icon: icon, m: spaces), height: h, alignment: .leading)
                 .background(alignment: .leading) {
                     // The box stretches or shrinks with the apps sliding inside it while you drag.
-                    BarBox(color: BarColor.displayBox.color, strength: drag.target == .desktop(g.id) ? 2.2 : drag.target.map { Self.display(of: $0) == g.id } == true ? 1.2 : 0.7)
+                    BarBox(color: BarColor.displayBox.color, strength: drag.target == .desktop(g.id) ? 2.2 : drag.target.map { Self.display(of: $0) == g.id } == true ? 2.0 : 0.7)
                         .frame(width: Layout.groupWidth(g, icon: icon, m: spaces) + drag.grow(g))
                         .flash(.displayBox)
                 }
@@ -255,6 +265,18 @@ struct SpacesStrip: View {
             }
         }
         .animation(SpaceDragModel.drop, value: spaces.displays)
+    }
+
+    /// The empty, dashed slot that opens between two apps while one is dragged over a display's bar slots.
+    func dropSlot(h: CGFloat) -> some View {
+        let r = RoundedRectangle(cornerRadius: 7, style: .continuous)
+        return r.fill(BarColor.space.color.opacity(0.35))
+            .overlay(r.strokeBorder(Color.white, style: StrokeStyle(lineWidth: 2, dash: [4, 3])))
+            .neon(BarColor.space.color, 1.1)
+            .frame(width: max(14, drag.gap - 4), height: h)
+            .frame(width: drag.gap, alignment: .center)
+            .allowsHitTesting(false)
+            .transition(.scale(scale: 0.5).combined(with: .opacity))
     }
 
     /// "Desktop 2: Safari, Notes" so every Space says what is on it.
@@ -952,10 +974,42 @@ struct LinkButton: View {
 }
 
 /// The little row that drops under the bar for a moment: song change, volume, new output, hover summary.
+/// The big drop banner shown under the bar while a full-screen app is dragged: two clearly outlined zones,
+/// the one under the pointer lit up, and one plain sentence about what letting go will do.
+struct DropBanner: View {
+    let peek: IslandState.Peek
+    var body: some View {
+        let hot = BarColor.space.color
+        VStack(spacing: 6) {
+            HStack(spacing: 8) {
+                zone("Desktop view", "rectangle.on.rectangle", on: peek.drop == .desktop, color: hot)
+                zone("Bar slot", "rectangle.split.3x1", on: peek.drop == .slot, color: hot)
+            }
+            Text(peek.text).font(.system(size: 12.5, weight: .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.75)
+        }
+        .padding(.horizontal, 14).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+    func zone(_ title: String, _ icon: String, on: Bool, color: Color) -> some View {
+        let r = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        return HStack(spacing: 6) {
+            Image(systemName: icon).font(.system(size: 12, weight: .bold))
+            Text(title).font(.system(size: 12, weight: .heavy))
+        }
+        .foregroundStyle(on ? .white : .white.opacity(0.45))
+        .frame(maxWidth: .infinity, minHeight: 30)
+        .background(r.fill(on ? color.opacity(0.35) : Color.white.opacity(0.05)))
+        .overlay(r.strokeBorder(on ? Color.white : Color.white.opacity(0.25), style: StrokeStyle(lineWidth: on ? 2.2 : 1.2, dash: on ? [] : [4, 3])))
+        .shadow(color: on ? color.opacity(0.9) : .clear, radius: 7)
+        .scaleEffect(on ? 1.04 : 1)
+        .animation(.spring(response: 0.25, dampingFraction: 0.7), value: on)
+    }
+}
+
 struct PeekRow: View {
     let peek: IslandState.Peek
     var body: some View {
         switch peek.kind {
+        case .drop: DropBanner(peek: peek)
         case .volumeBrightness: VolumeBrightnessBar()
         case .shortcuts: ShortcutsBar()
         case .media: MediaBar()

@@ -30,9 +30,18 @@ final class SpaceDragModel: ObservableObject {
     /// Shows (text) or clears (nil) a plain-words hint under the bar the drag is on.
     var onHint: (CGDirectDisplayID, String?) -> Void = { _, _ in }
     private func hint(_ t: SpaceDrop?, _ m: SpacesModel) {
-        guard let id = dragging, case .desktop(let d)? = t, let g = m.displays.first(where: { $0.id == d }) else { onHint(bar, nil); return }
+        guard let id = dragging else { onHint(bar, nil); return }
         let name = SpaceMover.fullInfo(space: id).flatMap { NSRunningApplication(processIdentifier: $0.pid)?.localizedName } ?? "This app"
-        onHint(bar, "Let go: \(name) leaves full screen onto Desktop \(g.number)")
+        switch t {
+        case .desktop(let d)?:
+            guard let g = m.displays.first(where: { $0.id == d }) else { onHint(bar, nil); return }
+            onHint(bar, "Let go: \(name) leaves full screen onto Desktop \(g.number)")
+        case .slot(let d, let k)?:
+            guard let g = m.displays.first(where: { $0.id == d }) else { onHint(bar, nil); return }
+            onHint(bar, "Let go: \(name) goes into Desktop \(g.number)'s bar, spot \(k + 1)")
+        case nil:
+            onHint(bar, "Drop on a Desktop number, or between apps on the bar")
+        }
     }
     func f(_ k: String) -> CGRect? { frames["\(bar):\(k)"] }
     func h(_ k: String) -> CGRect? { home["\(bar):\(k)"] }
@@ -45,6 +54,7 @@ final class SpaceDragModel: ObservableObject {
         gap = (f("app-\(id)")?.width ?? 30) + 2
         dragging = id
         NSCursor.closedHand.push()
+        hint(nil, m)
     }
 
     /// How far a cell slides so the dragged app has room where it would land.
