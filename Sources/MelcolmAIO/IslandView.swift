@@ -461,7 +461,7 @@ struct SettingsTab: View {
         ("Accessibility permission", .general, "perm.ax"), ("Full Disk Access permission (notifications)", .general, "perm.fda"),
         ("Screen Recording permission", .general, "perm.screen"), ("Chrome control permission (music)", .general, "perm.chrome"), ("Location permission (Wi-Fi names)", .general, "perm.loc"),
         ("Keyboard shortcuts (commands)", .general, "Keyboard shortcuts"),
-        ("Update Log: what's new", .general, "About"), ("Master Rules", .general, "About"), ("Reset all settings", .general, "Danger zone"), ("Quit Melcolm", .general, "Danger zone"),
+        ("Update Log: what's new", .general, "Update Log"), ("Master Rules", .general, "Master Rules"), ("Reset all settings", .general, "Danger zone"), ("Quit Melcolm", .general, "Danger zone"),
     ]
     /// Which sub-tab holds a searchable setting, so a search jump opens the right one.
     static func selectSub(_ page: Page, _ anchor: String) {
@@ -476,7 +476,7 @@ struct SettingsTab: View {
         case .dragging:
             sub = anchor == "drag.snap" ? "Snap" : anchor == "drag.bar" ? "On the bar" : "Hold & drag"
         case .general:
-            sub = anchor == "Keyboard shortcuts" ? "Shortcuts" : ["About", "Danger zone"].contains(anchor) ? "About" : "Start up"
+            sub = anchor == "Keyboard shortcuts" ? "Shortcuts" : anchor == "Update Log" ? "What's new" : anchor == "Master Rules" ? "Master Rules" : ["About", "Danger zone"].contains(anchor) ? "About" : "Start up"
         default: sub = nil
         }
         if let sub { UserDefaults.standard.set(sub, forKey: "sub." + page.rawValue) }
@@ -650,15 +650,15 @@ struct SettingsTab: View {
     }
 
     @ViewBuilder var generalTab: some View {
-        SubTabs(Page.general.rawValue, ["Start up", "Shortcuts", "About"]) { sub in
+        SubTabs(Page.general.rawValue, ["Start up", "Shortcuts", "What's new", "Master Rules", "About"]) { sub in
         switch sub {
         case "Start up": section("Start up and permissions", "power", reset: []) { general }
         case "Shortcuts": section("Keyboard shortcuts", "command", reset: []) { commandsPage }
+        case "What's new": section("What's new (Update Log)", "sparkles", reset: []) { UpdateLogPage() }
+        case "Master Rules": section("Master Rules (always on)", "checkmark.shield.fill", reset: []) { MasterRulesPage() }
         default:
         section("About", "info.circle.fill") {
             row("Version") { Text("v2.69").foregroundStyle(.secondary) }
-            aboutRow("What's new (Update Log)", "updates") { UpdateLogPage() }
-            aboutRow("Master Rules (always on)", "rules") { MasterRulesPage() }
         }
         section("Danger zone", "exclamationmark.triangle.fill") {
             if confirmReset {
