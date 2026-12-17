@@ -642,13 +642,14 @@ final class Island: NSObject {
         var flipped = false
         func strip(_ g: ArraySlice<CGFloat>) -> CGFloat { g.reduce(0, +) + CGFloat(max(0, g.count - 1)) * Layout.chipGap }
         if state.notchWidth > 0, let screen {
-            // Display 1 left of the notch, the others right of it; both sides equally wide so it stays centred.
-            // Both wings are always the same width, so the closed bar is centred on the notch.
+            // Display 1 left of the notch, the others right of it; each side is as wide as its own content.
             func wings(_ k: Int) -> (CGFloat, CGFloat) {
                 let l = k > 0 ? 24 + strip(groups.prefix(k)) + 18 : 16
                 let rest = groups.dropFirst(k)
                 let r = 18 + (rest.isEmpty ? 0 : strip(rest) + 8) + status + 24
-                return (max(l, r), max(l, r))
+                // Each side is only as wide as what it holds: no empty black space, and a side with
+                // nothing on it stays slim so it never reaches over the app's menus (File, Edit, View…).
+                return (l, r)
             }
             var k = groups.isEmpty ? 0 : 1
             var blocked = false
@@ -660,8 +661,8 @@ final class Island: NSObject {
             // Never reach over the front app's menus on the left or the status icons (Wi-Fi, clock…) on the right:
             // the song name gets shorter until the bar fits.
             let room = MenuBar.room(on: screen, halfGap: state.notchWidth / 2)
-            if let room, l > room {
-                cap = max(0, cap - (l - room)); status = statusWidth(cap); (l, r) = wings(k)
+            if let room, r > room {
+                cap = max(0, cap - (r - room)); status = statusWidth(cap); (l, r) = wings(k)
             }
             if state.titleCap != cap { state.titleCap = cap }
             // Moving the displays across the notch glides instead of jumping.
