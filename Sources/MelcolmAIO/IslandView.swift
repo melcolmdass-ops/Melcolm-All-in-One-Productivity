@@ -252,9 +252,10 @@ struct SpacesStrip: View {
                     }
                 }
                 .padding(.horizontal, 8)
-                .frame(width: Layout.groupWidth(g, icon: icon, m: spaces), height: h, alignment: .leading)
+                // The group really gets wider (or narrower) while you drag, so the displays next to it are pushed
+                // aside instead of the box being drawn over them.
+                .frame(width: Layout.groupWidth(g, icon: icon, m: spaces) + drag.grow(g), height: h, alignment: .leading)
                 .background(alignment: .leading) {
-                    // The box stretches or shrinks with the apps sliding inside it while you drag.
                     BarBox(color: BarColor.displayBox.color, strength: drag.target == .desktop(g.id) ? 2.2 : drag.target.map { Self.display(of: $0) == g.id } == true ? 2.0 : 0.7)
                         .frame(width: Layout.groupWidth(g, icon: icon, m: spaces) + drag.grow(g))
                         .flash(.displayBox)
@@ -317,7 +318,9 @@ struct SpacesStrip: View {
                 }
             }
             .scaleEffect(drag.target == .desktop(g.id) ? 1.3 : 1)
-            .frame(width: Layout.numberCell(icon), height: h)
+            // Hovering a dragged app over the number opens the cell wide (neighbours move over), so the
+            // "Desktop view" drop spot is big and clear.
+            .frame(width: Layout.numberCell(icon) + (drag.target == .desktop(g.id) ? SpaceDragModel.desktopExtra : 0), height: h)
             .background(glow(on, g.id))
             .background {
                 // Drop a dragged app here to take it out of full screen onto this desktop:
@@ -327,7 +330,6 @@ struct SpacesStrip: View {
                     r.fill(BarColor.space.color.opacity(0.3))
                         .overlay(r.strokeBorder(Color.white, style: StrokeStyle(lineWidth: 2, dash: [4, 3])))
                         .neon(BarColor.space.color, 1.1)
-                        .scaleEffect(x: 1.7, y: 1.0)
                         .transition(.scale(scale: 0.4).combined(with: .opacity))
                 }
             }

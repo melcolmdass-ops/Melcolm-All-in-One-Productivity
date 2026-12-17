@@ -68,12 +68,15 @@ final class SpaceDragModel: ObservableObject {
         if case .slot(let d, let k)? = target, d == g.id, let j = fulls.filter({ $0.id != id }).firstIndex(of: s), j >= k { x += gap }
         return x
     }
+    /// Extra width the number cell opens to while a dragged app hovers it ("Desktop view" drop spot).
+    static let desktopExtra: CGFloat = 40
     /// How much wider (or narrower) a display's box looks while an app is dragged in (or out of) it.
     func grow(_ g: DisplayGroup) -> CGFloat {
         guard dragging != nil else { return 0 }
         var x: CGFloat = 0
         if g.id == source { x -= gap }
         if case .slot(let d, _)? = target, d == g.id { x += gap }
+        if case .desktop(let d)? = target, d == g.id { x += Self.desktopExtra }
         return x
     }
 
