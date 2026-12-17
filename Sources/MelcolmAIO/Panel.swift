@@ -993,6 +993,22 @@ struct UtilityBar: View {
 /// open below the menu bar, and the mouse never leaves the bar while it moves from the button into the pop-up
 /// (a separate pop-up window made the bar think the mouse had left, so it closed). It stays open until you click
 /// its button again, click outside it, or press Esc.
+/// Makes the scroll view around it use macOS's thin see-through "overlay" scroll bar (it fades out when idle)
+/// instead of the solid classic bar that some Macs show when a mouse is plugged in.
+struct OverlayScroller: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { NSView(frame: .zero) }
+    func updateNSView(_ v: NSView, context: Context) {
+        DispatchQueue.main.async {
+            guard let sv = v.enclosingScrollView else { return }
+            sv.scrollerStyle = .overlay
+            sv.autohidesScrollers = true
+            sv.drawsBackground = false
+            sv.verticalScroller?.knobStyle = .light
+            sv.verticalScroller?.alphaValue = 0.6
+        }
+    }
+}
+
 /// Height of the utility bar band (measured), so the pop-up can sit right above it.
 final class UtilityBand: ObservableObject {
     static let shared = UtilityBand()
@@ -1024,7 +1040,9 @@ struct UtilityPopup: View {
             // Short pages show whole; long ones scroll inside the box, so nothing is ever cut off.
             ViewThatFits(in: .vertical) {
                 body0
-                ScrollView(showsIndicators: true) { body0 }
+                // The bar is inset from the outline and is the thin see-through kind that fades away when not in use.
+                ScrollView(showsIndicators: true) { body0.background(OverlayScroller()) }
+                    .padding(.trailing, 8).padding(.bottom, 4)
             }
             .frame(maxHeight: maxH)
         }
