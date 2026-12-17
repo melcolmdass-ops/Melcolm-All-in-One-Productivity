@@ -15,7 +15,7 @@ Plan: Option C. **$2.99 per month or $19 one time**, 14-day free trial, direct s
      --monthly "CHECKOUT_LINK_1" --lifetime "CHECKOUT_LINK_2" --download "https://YOURDOMAIN/downloads/MelcolmAIO-2.70.zip"
    ```
 5. **Build a release:** `scripts/release.sh "What's new in one sentence"` makes `dist/MelcolmAIO-2.70.zip`.
-6. **Publish the `site/` folder** (Cloudflare Pages, Netlify or GitHub Pages all work for a static site) and upload the zip to the download link.
+6. **Publish the `docs/` folder** (Cloudflare Pages, Netlify or GitHub Pages all work for a static site) and upload the zip to the download link.
 7. **Check legal pages**, then delete the yellow draft box on each. Run `scripts/check-launch.sh` until it says Ready.
 8. **Run the 10-user test** (below).
 
@@ -37,7 +37,7 @@ If you pick another seller (for example Gumroad or Paddle), only `Licensing.swif
 - After the trial (set `LaunchConfig.trialDays = 0` to try), clicking the arrow opens the License window instead of the panel.
 - A real key activates, shows "Licensed", and survives quitting and reopening. "Reset all settings" does not remove it.
 - With Wi-Fi off, a licensed Mac still works. A cancelled monthly key stops working after the next check.
-- Settings, General, About: Check for updates shows "up to date", and after you set `build` in `site/latest.json` above your build, it offers the download.
+- Settings, General, About: Check for updates shows "up to date", and after you set `build` in `docs/latest.json` above your build, it offers the download.
 
 ## Decisions for you
 
@@ -64,7 +64,7 @@ Not done, as you asked. Until then other Macs show an "unidentified developer" w
 | `Sources/MelcolmAIO/Updater.swift` | Daily update check |
 | `Sources/MelcolmAIO/App.swift`, `IslandView.swift`, `UpdateLog.swift` | Hooks, Settings rows, version 2.70 notes |
 | `THIRD_PARTY_NOTICES.md`, `build.sh` | Credits, copied into the app |
-| `site/` | Website, download page, legal drafts, update feed |
+| `docs/` | Website, download page, legal drafts, update feed |
 | `scripts/` | `set-config.sh`, `check-launch.sh`, `release.sh` |
 
 ## 10-user test

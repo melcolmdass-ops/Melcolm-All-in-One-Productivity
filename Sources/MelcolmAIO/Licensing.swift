@@ -11,7 +11,7 @@ enum LaunchConfig {
     static let offlineGraceDays = 7
     /// Where the Buy button goes.
     static let buyURL = URL(string: "https://REPLACE-DOMAIN/#pricing")!
-    /// The file that says which version is newest (see site/latest.json).
+    /// The file that says which version is newest (see docs/latest.json).
     static let feedURL = URL(string: "https://REPLACE-DOMAIN/latest.json")!
     /// Lemon Squeezy's public License API (no secret key needed in the app).
     static let licenseAPI = "https://api.lemonsqueezy.com/v1/licenses"

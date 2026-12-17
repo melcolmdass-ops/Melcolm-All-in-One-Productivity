@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds a release zip and updates the update feed (site/latest.json).
+# Builds a release zip and updates the update feed (docs/latest.json).
 # Usage: scripts/release.sh "What's new in one sentence"
 # Optional signing (skipped when these are not set):
 #   DEV_ID_APP="Developer ID Application: Your Name (TEAMID)"   signs with your Apple certificate
@@ -26,8 +26,8 @@ if [ -n "$DEV_ID_APP" ] && [ -n "$NOTARY_PROFILE" ]; then
   rm -f "$ZIP"; ditto -c -k --keepParent "$APP" "$ZIP"
 fi
 # Point the update feed at the download page and record this version.
-DOMAIN=$(python3 -c "import json;print(json.load(open('site/latest.json'))['url'].split('/')[2])")
-cat > site/latest.json <<JSON
+DOMAIN=$(python3 -c "import json;print(json.load(open('docs/latest.json'))['url'].split('/')[2])")
+cat > docs/latest.json <<JSON
 {
   "version": "$VERSION",
   "build": $BUILD,
@@ -36,4 +36,4 @@ cat > site/latest.json <<JSON
 }
 JSON
 echo "Built $ZIP"
-echo "Next: upload $ZIP to your download link, then publish site/ (the new latest.json tells running apps)."
+echo "Next: upload $ZIP to your download link, then publish docs/ (the new latest.json tells running apps)."

@@ -7,7 +7,7 @@
 # Any option you leave out stays a REPLACE placeholder. Safe to run again with more options later.
 set -e
 cd "$(dirname "$0")/.."
-FILES=(site/*.html site/latest.json Sources/MelcolmAIO/Licensing.swift Info.plist)
+FILES=(docs/*.html docs/latest.json Sources/MelcolmAIO/Licensing.swift Info.plist)
 sub() { # sub TOKEN VALUE
   [ -z "$2" ] && return
   V="$2" T="$1" perl -pi -e 's/\Q$ENV{T}\E/$ENV{V}/g' "${FILES[@]}"
