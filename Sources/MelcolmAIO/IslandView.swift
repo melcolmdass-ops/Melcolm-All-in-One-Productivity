@@ -261,6 +261,9 @@ struct SpacesStrip: View {
                         .flash(.displayBox)
                 }
                 .dragFrame("\(state.displayID):box-\(g.id)")
+                // The whole bar grows a little while you drag, so the numbers and boxes are easier to see.
+                .scaleEffect(drag.dragging != nil ? 1.1 : 1, anchor: .top)
+                .animation(.spring(response: 0.25, dampingFraction: 0.8), value: drag.dragging)
                 .zIndex(g.spaces.contains { $0.id == drag.dragging } ? 2 : 0)
                 .help("Display \(g.number)")
             }
@@ -317,7 +320,7 @@ struct SpacesStrip: View {
                     Circle().fill(on ? .white : BarColor.number.color).frame(width: 8, height: 8)
                 }
             }
-            .scaleEffect(drag.target == .desktop(g.id) ? 1.3 : 1)
+            .scaleEffect(drag.target == .desktop(g.id) ? 1.3 : drag.dragging != nil ? 1.2 : 1)
             // Hovering a dragged app over the number opens the cell wide (neighbours move over), so the
             // "Desktop view" drop spot is big and clear.
             .frame(width: Layout.numberCell(icon) + (drag.target == .desktop(g.id) ? SpaceDragModel.desktopExtra : 0), height: h)
@@ -379,7 +382,7 @@ struct SpacesStrip: View {
         .simultaneousGesture(
             DragGesture(minimumDistance: 6, coordinateSpace: .global)
                 .onChanged { v in
-                    drag.begin(s.id, model: spaces, bar: state.displayID)
+                    drag.begin(s.id, model: spaces, bar: state.displayID, at: v.startLocation)
                     drag.update(v.location, offset: CGSize(width: v.translation.width, height: max(-6, min(6, v.translation.height))), model: spaces)
                 }
                 .onEnded { _ in drag.end(model: spaces) },
