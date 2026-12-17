@@ -127,6 +127,7 @@ struct PanelView: View {
     @AppStorage("reduceMotion") var reduceMotion = false
     @AppStorage("utilityItems") var utilityRaw = "sound,network,brightness,batteries"
     @AppStorage("utilityOpen") var utilityOpen = ""
+    @ObservedObject var band = UtilityBand.shared
 
     var body: some View {
         let tabPages = PanelPage.tabs(pageTabsRaw)
@@ -199,18 +200,23 @@ struct PanelView: View {
                 .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 12).frame(maxWidth: .infinity).background(Band.utility)
-            // The pop-up sits just ABOVE the utility bar, inside the open bar.
-            .overlay(alignment: .topLeading) {
-                if let p = PanelPage(rawValue: utilityOpen), p != .keyboard {
-                    UtilityPopup(page: p)
-                        .alignmentGuide(.top) { $0[.bottom] + 6 }
-                        .padding(.leading, 14)
-                }
-            }
-            .zIndex(5)
+            // Measures the band so the pop-up can sit exactly above it.
+            .background(GeometryReader { g in
+                Color.clear
+                    .onAppear { UtilityBand.shared.height = g.size.height }
+                    .onChange(of: g.size.height) { _, h in UtilityBand.shared.height = h }
+            })
         }
         }
         .padding(.bottom, 0)
+        // The utility pop-up: its bottom edge sits just above the utility bar, so it grows upward and is never cut off.
+        .overlay(alignment: .bottomLeading) {
+            if state.page == .home, let p = PanelPage(rawValue: utilityOpen), p != .keyboard {
+                UtilityPopup(page: p)
+                    .padding(.leading, 14)
+                    .padding(.bottom, band.height + 6)
+            }
+        }
         .onAppear { notes.start() }
         .onDisappear { notes.stop() }
     }
@@ -987,9 +993,22 @@ struct UtilityBar: View {
 /// open below the menu bar, and the mouse never leaves the bar while it moves from the button into the pop-up
 /// (a separate pop-up window made the bar think the mouse had left, so it closed). It stays open until you click
 /// its button again, click outside it, or press Esc.
+/// Height of the utility bar band (measured), so the pop-up can sit right above it.
+final class UtilityBand: ObservableObject {
+    static let shared = UtilityBand()
+    @Published var height: CGFloat = 76
+}
+
 struct UtilityPopup: View {
     let page: PanelPage
     @AppStorage("utilityOpen") var open = ""
+    /// The same page, laid out at full panel width and shrunk, so nothing is cut off.
+    var body0: some View {
+        ScaledDown(scale: 0.9, width: 316) {
+            PanelView.pageContent(page).environment(\.lightPage, true).environment(\.compactPage, true)
+        }
+        .padding(.horizontal, 10).padding(.bottom, 10)
+    }
     var body: some View {
         // Never taller than the space above the utility bar; longer pages scroll.
         let maxH: CGFloat = AppDelegate.expandedSize.height - 150
@@ -1002,12 +1021,10 @@ struct UtilityPopup: View {
                         .frame(width: 20, height: 20).background(Circle().fill(.white.opacity(0.12))).contentShape(Circle())
                 }.buttonStyle(PressStyle()).foregroundStyle(.white.opacity(0.8)).help("Close")
             }.padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 6)
-            ScrollView(showsIndicators: false) {
-                // The same page, laid out at full panel width and shrunk, so nothing is cut off.
-                ScaledDown(scale: 0.9, width: 316) {
-                    PanelView.pageContent(page).environment(\.lightPage, true).environment(\.compactPage, true)
-                }
-                .padding(.horizontal, 10).padding(.bottom, 10)
+            // Short pages show whole; long ones scroll inside the box, so nothing is ever cut off.
+            ViewThatFits(in: .vertical) {
+                body0
+                ScrollView(showsIndicators: false) { body0 }
             }
             .frame(maxHeight: maxH)
         }
