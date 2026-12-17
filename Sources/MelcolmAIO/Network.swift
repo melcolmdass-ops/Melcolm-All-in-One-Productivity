@@ -378,10 +378,8 @@ struct WifiPage: View {
                 }
                 hotspotSection(current: current)
                 if light {
-                    // Pop-up: the lists scroll in a fixed box, so the pop-up never changes size.
-                    ScrollView(showsIndicators: true) {
-                        VStack(spacing: 6) { lists(saved: saved, fresh: fresh, limit: false) }
-                    }.frame(height: min(CGFloat(saved.count + fresh.count + net.savedAway.count) * 44 + 90, 260))
+                    // Pop-up: the whole pop-up has ONE scroll bar (see UtilityPopup), so the lists just grow.
+                    VStack(spacing: 6) { lists(saved: saved, fresh: fresh, limit: false) }
                 } else { lists(saved: saved, fresh: fresh, limit: true) }
                 if let e = net.error { Text(e).font(.system(size: 11)).foregroundStyle(.orange) }
             }
@@ -505,8 +503,7 @@ struct BluetoothPage: View {
             if system.bluetoothOn && !net.devices.isEmpty {
                 netSummary(["\(on.count) connected", "\(off.count) paired, not connected", "\(net.devices.count) in all"])
                 if light {
-                    ScrollView(showsIndicators: true) { VStack(spacing: 6) { groups(on, off, limit: false) } }
-                        .frame(height: min(CGFloat(net.devices.count) * 44 + 70, 260))
+                    VStack(spacing: 6) { groups(on, off, limit: false) }
                 } else { groups(on, off, limit: true) }
                 if let e = net.btError { Text(e).font(.system(size: 11)).foregroundStyle(.orange) }
             }

@@ -1024,7 +1024,7 @@ struct UtilityPopup: View {
             // Short pages show whole; long ones scroll inside the box, so nothing is ever cut off.
             ViewThatFits(in: .vertical) {
                 body0
-                ScrollView(showsIndicators: false) { body0 }
+                ScrollView(showsIndicators: true) { body0 }
             }
             .frame(maxHeight: maxH)
         }
