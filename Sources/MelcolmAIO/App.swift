@@ -44,8 +44,10 @@ final class IslandState: ObservableObject {
         var image: NSImage? = nil
         var kind: Kind = .text
         var rows = 1            // media bar: one row per player that is playing
-        enum Kind { case text, volumeBrightness, shortcuts, media }
-        var height: CGFloat { kind == .text ? AppDelegate.peekHeight : kind == .media ? 40 * CGFloat(max(1, rows)) : 40 }
+        var drop: DropZone = .none      // drop banner: which zone the dragged app is over
+        enum DropZone { case none, desktop, slot }
+        enum Kind { case text, volumeBrightness, shortcuts, media, drop }
+        var height: CGFloat { kind == .text ? AppDelegate.peekHeight : kind == .media ? 40 * CGFloat(max(1, rows)) : kind == .drop ? 72 : 40 }
     }
 }
 
@@ -101,7 +103,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         SpaceDragModel.shared.onHint = { [weak self] screen, text in
             guard let i = self?.islands.first(where: { $0.screenID == screen }) ?? self?.islands.first else { return }
-            if let text { i.peek(.init(text: text, icon: "macwindow.and.arrow.down"), for: 0) } else { i.endPeek() }
+            if let text {
+                let zone: IslandState.Peek.DropZone = text.contains("leaves full screen") ? .desktop : text.contains("goes into") ? .slot : .none
+                i.peek(.init(text: text, icon: "macwindow.and.arrow.down", kind: .drop, drop: zone), for: 0)
+            } else { i.endPeek() }
         }
         ArrowKeys.shared.wants = { [weak self] in
             guard let self, let i = self.islands.first(where: { $0.state.expanded }) else { return false }
@@ -637,13 +642,14 @@ final class Island: NSObject {
         var flipped = false
         func strip(_ g: ArraySlice<CGFloat>) -> CGFloat { g.reduce(0, +) + CGFloat(max(0, g.count - 1)) * Layout.chipGap }
         if state.notchWidth > 0, let screen {
-            // Display 1 left of the notch, the others right of it; both sides equally wide so it stays centred.
-            // Both wings are always the same width, so the closed bar is centred on the notch.
+            // Display 1 left of the notch, the others right of it; each side is as wide as its own content.
             func wings(_ k: Int) -> (CGFloat, CGFloat) {
                 let l = k > 0 ? 24 + strip(groups.prefix(k)) + 18 : 16
                 let rest = groups.dropFirst(k)
                 let r = 18 + (rest.isEmpty ? 0 : strip(rest) + 8) + status + 24
-                return (max(l, r), max(l, r))
+                // Each side is only as wide as what it holds: no empty black space, and a side with
+                // nothing on it stays slim so it never reaches over the app's menus (File, Edit, View…).
+                return (l, r)
             }
             var k = groups.isEmpty ? 0 : 1
             var blocked = false
@@ -655,8 +661,8 @@ final class Island: NSObject {
             // Never reach over the front app's menus on the left or the status icons (Wi-Fi, clock…) on the right:
             // the song name gets shorter until the bar fits.
             let room = MenuBar.room(on: screen, halfGap: state.notchWidth / 2)
-            if let room, l > room {
-                cap = max(0, cap - (l - room)); status = statusWidth(cap); (l, r) = wings(k)
+            if let room, r > room {
+                cap = max(0, cap - (r - room)); status = statusWidth(cap); (l, r) = wings(k)
             }
             if state.titleCap != cap { state.titleCap = cap }
             // Moving the displays across the notch glides instead of jumping.
@@ -677,7 +683,7 @@ final class Island: NSObject {
             set(&state.leftWing, 24 + strip(groups[...]) + 18); set(&state.rightWing, 24 + status + 18)
         }
         set(&state.barHeight, h)
-        let minPeek: CGFloat = state.peek?.kind == .text || state.peek == nil ? 300 : 360
+        let minPeek: CGFloat = state.peek?.kind == .text || state.peek == nil ? 300 : state.peek?.kind == .drop ? 400 : 360
         let baseW = state.collapsedWidth + state.notchWidth
         // Give the hover bar room to breathe, without moving the top bar.
         set(&state.peekExtra, state.peek != nil && baseW < minPeek ? (minPeek - baseW) / 2 : 0)
@@ -747,7 +753,7 @@ final class Island: NSObject {
 
     /// Just the window size for a pop-up (no menu-bar reading or Space measuring), so the hover bar appears at once.
     private func quickPeekLayout() {
-        let minPeek: CGFloat = state.peek?.kind == .text || state.peek == nil ? 300 : 360
+        let minPeek: CGFloat = state.peek?.kind == .text || state.peek == nil ? 300 : state.peek?.kind == .drop ? 400 : 360
         let baseW = state.collapsedWidth + state.notchWidth
         set(&state.peekExtra, state.peek != nil && baseW < minPeek ? (minPeek - baseW) / 2 : 0)
         let f = frame(expanded: false)
@@ -806,7 +812,10 @@ final class Island: NSObject {
         if Hotkeys.paused { return false }
         if Self.typing(in: e.window ?? panel) { return false }
         switch e.keyCode {
-        case 53: if state.page != .home { state.page = .home } else { setExpanded(false) }; return true   // esc: back, then close
+        case 53:   // esc: close a utility pop-up, then go back, then close
+            if !(Prefs.d.string(forKey: "utilityOpen") ?? "").isEmpty { Prefs.d.set("", forKey: "utilityOpen") }
+            else if state.page != .home { state.page = .home } else { setExpanded(false) }
+            return true
         case 49: playing.playPause(); return true                       // space
         case 126: sound.nudge(0.06); return true                        // up
         case 125: sound.nudge(-0.06); return true                       // down
@@ -900,6 +909,7 @@ final class Island: NSObject {
             }
         } else {
             if let m = clickMonitor { NSEvent.removeMonitor(m); clickMonitor = nil }
+            Prefs.d.set("", forKey: "utilityOpen")     // a utility pop-up never stays open behind a closed bar
             if panel.isKeyWindow { panel.resignKey(); if restoreFocus { previousApp?.activate() }; previousApp = nil }
             // The same motion as opening, in reverse: the panel shrinks back up into the notch.
             // The page only resets to Home once it is out of sight, so nothing swaps while it closes.

@@ -533,9 +533,16 @@ final class NowPlayingModel: ObservableObject {
     /// Jumps to a point in the track (seconds).
     func seek(_ t: Double) {
         if app == "Spotify" || app == "Music" {
-            var err: NSDictionary?
-            NSAppleScript(source: "tell application \"\(app)\" to set player position to \(t)")?.executeAndReturnError(&err)
-            position = t; return
+            // The bar jumps at once; the player is told in the background (a slow player never freezes the bar).
+            position = t; lastAction = Date()
+            let name = app
+            browserQueue.async {
+                var err: NSDictionary?
+                NSAppleScript(source: "tell application \"\(name)\" to set player position to \(t)")?.executeAndReturnError(&err)
+                if err != nil { BrowserMedia.log("seek \(name): \(err?["NSAppleScriptErrorMessage"] ?? "failed")") }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { BackgroundScript.expire(prefix: "player."); self.refresh() }
+            }
+            return
         }
         if let r = mainResult { seek(r, to: t) }
     }
@@ -547,6 +554,8 @@ final class NowPlayingModel: ObservableObject {
         let slider = ax[r.id]?.found.slider
         // Every way of jumping talks to the browser, so all of it runs in the background; the bar already moved.
         browserQueue.async { [weak self] in
+            // Desktop apps (Apple Podcasts, Spotify, Music…): their own seek, then macOS's, then the app's slider.
+            if r.isNative, NativeMedia.seek(r, to: t) { return }
             if BrowserMedia.seek(r, to: t) { DispatchQueue.main.async { self?.seekBlocked = false }; return }
             // No JavaScript needed: the page's slider first, then reopen the same video at that time.
             let ok = WebAX.seek(slider, to: t) || BrowserMedia.seekByURL(r, to: t)
@@ -660,12 +669,23 @@ final class NowPlayingModel: ObservableObject {
         }.resume()
     }
 
+    /// Spotify and Music are told directly (AppleScript), so the command can never land on a different player
+    /// (the system play key goes to whichever app macOS thinks is playing, e.g. a YouTube tab). The key is the fallback.
+    private func appCommand(_ verb: String, key: Int32) {
+        let name = app
+        guard name == "Spotify" || name == "Music" else { Self.mediaKey(key); return }
+        browserQueue.async {
+            var err: NSDictionary?
+            NSAppleScript(source: "tell application \"\(name)\" to \(verb)")?.executeAndReturnError(&err)
+            if err != nil { DispatchQueue.main.async { Self.mediaKey(key) } }
+        }
+    }
     func playPause() {
         if app == "Browser", let r = mainResult { toggle(r); return }
-        Self.mediaKey(16); playing.toggle(); later()
+        appCommand("playpause", key: 16); playing.toggle(); later()
     }
-    func next() { if app == "Browser", let r = mainResult { skip(r, forward: true) } else { Self.mediaKey(17); playing = true; position = 0; laterSkip() } }
-    func previous() { if app == "Browser", let r = mainResult { skip(r, forward: false) } else { Self.mediaKey(18); playing = true; position = 0; laterSkip() } }
+    func next() { if app == "Browser", let r = mainResult { skip(r, forward: true) } else { appCommand("next track", key: 17); playing = true; position = 0; laterSkip() } }
+    func previous() { if app == "Browser", let r = mainResult { skip(r, forward: false) } else { appCommand("previous track", key: 18); playing = true; position = 0; laterSkip() } }
     func openApp() {
         openedOutside()
         if app == "Browser" { if let r = mainResult { BrowserMedia.show(r) } else { BrowserMedia.focusPlayingBrowser() }; return }
@@ -794,6 +814,20 @@ enum NativeMedia {
             if let t = sticky[r.id], now.timeIntervalSince(t) < 300 { return true }
             return false
         }
+    }
+
+    /// Jumps to a time (seconds). Spotify and Music have a player position; any other app that macOS lists as
+    /// the now-playing one (Apple Podcasts…) gets the system's seek command.
+    static func seek(_ r: BrowserMedia.Result, to t: Double) -> Bool {
+        if r.bundle == "com.spotify.client" || r.bundle == "com.apple.Music" {
+            var err: NSDictionary?
+            NSAppleScript(source: "tell application id \"\(r.bundle)\" to set player position to \(t)")?.executeAndReturnError(&err)
+            if err == nil { return true }
+        }
+        if SystemNowPlaying.shared.track?.bundle == r.bundle, SystemNowPlaying.shared.available {
+            SystemNowPlaying.shared.seek(t); return true
+        }
+        return false
     }
 
     /// An AppleScript command for apps that have one ("playpause", "next track"…). False when the app doesn't understand it.
@@ -1195,12 +1229,16 @@ enum BrowserMedia {
         return list
     }
 
+    /// JavaScript that picks the real player on a page: a loaded one, the one playing first, then the longest
+    /// (pages like YouTube keep small preview and ad videos in the document too). Leaves it in `v`.
+    static let pickMedia = "var m=Array.prototype.slice.call(document.querySelectorAll('video,audio')).filter(function(x){return isFinite(x.duration)&&x.duration>0});m.sort(function(a,b){return (a.paused-b.paused)||(b.duration-a.duration)});var v=m[0]||document.querySelector('video,audio');"
+
     /// Plays or pauses one particular tab (needs the browser's JavaScript-from-Apple-Events setting).
     static func togglePlay(_ r: Result) -> Bool {
         guard !r.isNative else { return false }
         // Press the site's own Play/Pause button first (YouTube Music and YouTube re-pause the video
         // a second later if only the <video> is played, because their player still thinks it's paused).
-        let js = "(function(){var b=document.querySelector('ytmusic-player-bar #play-pause-button,.ytp-play-button,[data-testid=control-button-playpause]');if(b){b.click();return 'ok'}var v=document.querySelector('video,audio');if(!v)return 'no';if(v.paused){v.play()}else{v.pause()}return 'ok'})()"
+        let js = "(function(){var b=document.querySelector('ytmusic-player-bar #play-pause-button,.ytp-play-button,[data-testid=control-button-playpause]');if(b){b.click();return 'ok'}\(Self.pickMedia)if(!v)return 'no';if(v.paused){v.play()}else{v.pause()}return 'ok'})()"
         let src = r.browser == "Safari"
             ? "tell application \"Safari\" to do JavaScript \"\(js)\" in tab \(r.tab) of window \(r.window)"
             : "tell application \"\(r.browser)\" to tell tab \(r.tab) of window \(r.window) to execute javascript \"\(js)\""
@@ -1210,7 +1248,7 @@ enum BrowserMedia {
 
     static func seek(_ r: Result, to t: Double) -> Bool {
         guard !r.isNative else { return false }
-        let js = "(function(){var v=document.querySelector('video,audio');if(!v)return 'no';v.currentTime=\(t);return 'ok'})()"
+        let js = "(function(){\(Self.pickMedia)if(!v)return 'no';v.currentTime=\(t);return 'ok'})()"
         let src = r.browser == "Safari"
             ? "tell application \"Safari\" to do JavaScript \"\(js)\" in tab \(r.tab) of window \(r.window)"
             : "tell application \"\(r.browser)\" to tell tab \(r.tab) of window \(r.window) to execute javascript \"\(js)\""

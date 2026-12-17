@@ -92,6 +92,19 @@ final class SystemNowPlaying {
         }
     }
 
+    /// Jumps to a time (seconds) in whatever macOS says is playing. The helper wants microseconds.
+    func seek(_ seconds: Double) {
+        guard let script, let framework else { return }
+        let us = Int(max(0, seconds) * 1_000_000)
+        queue.async {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+            p.arguments = [script.path, framework.path, "seek", String(us)]
+            p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+            try? p.run(); p.waitUntilExit()
+        }
+    }
+
     /// Plays / pauses / skips whatever macOS says is playing. `command` is MediaRemote's number: 0 play, 1 pause, 2 toggle, 4 next, 5 previous.
     func send(_ command: Int) {
         guard let script, let framework else { return }

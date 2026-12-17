@@ -126,6 +126,7 @@ struct PanelView: View {
     @AppStorage("labelUtility") var labelUtility = true
     @AppStorage("reduceMotion") var reduceMotion = false
     @AppStorage("utilityItems") var utilityRaw = "sound,network,brightness,batteries"
+    @AppStorage("utilityOpen") var utilityOpen = ""
 
     var body: some View {
         let tabPages = PanelPage.tabs(pageTabsRaw)
@@ -178,6 +179,12 @@ struct PanelView: View {
         .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Band.page)
+        // A pop-up from the utility bar is open: a click anywhere on the page closes it.
+        .overlay {
+            if state.page == .home, !utilityOpen.isEmpty {
+                Color.black.opacity(0.001).contentShape(Rectangle()).onTapGesture { withAnimation(.easeOut(duration: 0.12)) { utilityOpen = "" } }
+            }
+        }
         if state.page == .home {
             BandLine()
             VStack(spacing: 6) {
@@ -192,6 +199,15 @@ struct PanelView: View {
                 .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 12).frame(maxWidth: .infinity).background(Band.utility)
+            // The pop-up sits just ABOVE the utility bar, inside the open bar.
+            .overlay(alignment: .topLeading) {
+                if let p = PanelPage(rawValue: utilityOpen), p != .keyboard {
+                    UtilityPopup(page: p)
+                        .alignmentGuide(.top) { $0[.bottom] + 6 }
+                        .padding(.leading, 14)
+                }
+            }
+            .zIndex(5)
         }
         }
         .padding(.bottom, 0)
@@ -895,7 +911,7 @@ struct UtilityBar: View {
                     HStack(spacing: 5) {
                         Image(systemName: block.on ? "lock.fill" : "keyboard").font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(block.on ? .white : p.tint[0])
-                        Text(block.on ? "Blocked" : "Keys").font(.system(size: 11, weight: .semibold)).lineLimit(1)
+                        Text(block.on ? "Blocked" : block.problem != nil ? "Allow access" : "Keys").font(.system(size: 11, weight: .semibold)).lineLimit(1)
                     }
                     .padding(.horizontal, 9).frame(height: 34)
                     .background(Capsule().fill(block.on ? AnyShapeStyle(p.tint[0]) : AnyShapeStyle(Color.white.opacity(0.07)))
@@ -903,7 +919,7 @@ struct UtilityBar: View {
                     .contentShape(Capsule())
                 }
                 .buttonStyle(PressStyle()).foregroundStyle(.white.opacity(0.9))
-                .help(block.on ? "Keyboard blocked: click to turn it off" : "Block the keyboard (to clean it)")
+                .help(block.on ? "Keyboard blocked: click to turn it off" : block.problem ?? "Block the keyboard (to clean it)")
               } else {
                 Button { open = open == p.rawValue ? "" : p.rawValue } label: {
                     HStack(spacing: 5) {
@@ -924,19 +940,6 @@ struct UtilityBar: View {
                     .contentShape(Capsule())
                 }
                 .buttonStyle(PressStyle()).foregroundStyle(.white.opacity(0.9)).help(p.title)
-                .popover(isPresented: Binding(get: { open == p.rawValue }, set: { if !$0, open == p.rawValue { open = "" } }), arrowEdge: .top) {
-                    // The same page, laid out at full panel width and shrunk, so nothing is cut off.
-                    ScaledDown(scale: 0.9, width: 316) {
-                        VStack(spacing: 12) {
-                            Text(p.title).font(.system(size: 15, weight: .heavy)).foregroundStyle(.white).frame(maxWidth: .infinity, alignment: .leading)
-                            PanelView.pageContent(p).environment(\.lightPage, true).environment(\.compactPage, true)
-                        }
-                    }
-                    .padding(10).preferredColorScheme(.dark)
-                    // Pop-ups never become the active window, so macOS greys them out; keep them bright.
-                    .environment(\.controlActiveState, .key)
-                    .foregroundStyle(.white)
-                }
               }
             }
             if items.isEmpty { Text("Pick items in Settings ▸ Pages").foregroundStyle(.tertiary) }
@@ -976,6 +979,44 @@ struct UtilityBar: View {
         case .dark: system.dark ? "Dark" : "Light"
         default: p == .timer ? "Clock" : p.title
         }
+    }
+}
+
+/// The utility bar's pop-up. It is drawn INSIDE the open bar, directly above the utility bar, so it can never
+/// open below the menu bar, and the mouse never leaves the bar while it moves from the button into the pop-up
+/// (a separate pop-up window made the bar think the mouse had left, so it closed). It stays open until you click
+/// its button again, click outside it, or press Esc.
+struct UtilityPopup: View {
+    let page: PanelPage
+    @AppStorage("utilityOpen") var open = ""
+    var body: some View {
+        // Never taller than the space above the utility bar; longer pages scroll.
+        let maxH: CGFloat = AppDelegate.expandedSize.height - 150
+        VStack(spacing: 0) {
+            HStack {
+                Text(page.title).font(.system(size: 14, weight: .heavy)).foregroundStyle(.white)
+                Spacer(minLength: 0)
+                Button { open = "" } label: {
+                    Image(systemName: "xmark").font(.system(size: 9, weight: .heavy))
+                        .frame(width: 20, height: 20).background(Circle().fill(.white.opacity(0.12))).contentShape(Circle())
+                }.buttonStyle(PressStyle()).foregroundStyle(.white.opacity(0.8)).help("Close")
+            }.padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 6)
+            ScrollView(showsIndicators: false) {
+                // The same page, laid out at full panel width and shrunk, so nothing is cut off.
+                ScaledDown(scale: 0.9, width: 316) {
+                    PanelView.pageContent(page).environment(\.lightPage, true).environment(\.compactPage, true)
+                }
+                .padding(.horizontal, 10).padding(.bottom, 10)
+            }
+            .frame(maxHeight: maxH)
+        }
+        .frame(width: 316 * 0.9 + 20)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(white: 0.07))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(page.tint[0].opacity(0.8), lineWidth: 1.5))
+            .shadow(color: .black.opacity(0.6), radius: 14, y: -4))
+        .environment(\.controlActiveState, .key)
+        .foregroundStyle(.white)
+        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
     }
 }
 
