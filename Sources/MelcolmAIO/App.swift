@@ -806,7 +806,10 @@ final class Island: NSObject {
         if Hotkeys.paused { return false }
         if Self.typing(in: e.window ?? panel) { return false }
         switch e.keyCode {
-        case 53: if state.page != .home { state.page = .home } else { setExpanded(false) }; return true   // esc: back, then close
+        case 53:   // esc: close a utility pop-up, then go back, then close
+            if !(Prefs.d.string(forKey: "utilityOpen") ?? "").isEmpty { Prefs.d.set("", forKey: "utilityOpen") }
+            else if state.page != .home { state.page = .home } else { setExpanded(false) }
+            return true
         case 49: playing.playPause(); return true                       // space
         case 126: sound.nudge(0.06); return true                        // up
         case 125: sound.nudge(-0.06); return true                       // down
@@ -900,6 +903,7 @@ final class Island: NSObject {
             }
         } else {
             if let m = clickMonitor { NSEvent.removeMonitor(m); clickMonitor = nil }
+            Prefs.d.set("", forKey: "utilityOpen")     // a utility pop-up never stays open behind a closed bar
             if panel.isKeyWindow { panel.resignKey(); if restoreFocus { previousApp?.activate() }; previousApp = nil }
             // The same motion as opening, in reverse: the panel shrinks back up into the notch.
             // The page only resets to Home once it is out of sight, so nothing swaps while it closes.

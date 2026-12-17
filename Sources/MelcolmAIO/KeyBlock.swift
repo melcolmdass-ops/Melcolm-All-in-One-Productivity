@@ -13,19 +13,33 @@ final class KeyBlock: ObservableObject {
     /// Key presses swallowed since launch (for the test hook).
     private(set) var blockedCount = 0
 
+    /// Shown on the Keys button when the block could not start (permission missing, or macOS refused the tap).
+    @Published private(set) var problem: String?
+    private var watchdog: Timer?
+
     func toggle() { set(!on) }
 
     func set(_ want: Bool) {
         guard want != on else { return }
         if want {
+            problem = nil
+            // The tap needs Accessibility. Recent macOS also wants Input Monitoring for a tap that can swallow keys.
             guard AXIsProcessTrusted() else {
+                problem = "Allow Accessibility, then click Keys again"
                 SystemModel.open("com.apple.preference.security?Privacy_Accessibility"); openedOutside(); return
             }
+            if !CGPreflightListenEventAccess() { _ = CGRequestListenEventAccess() }
             startTap()
-            guard tap != nil else { return }
+            guard tap != nil else {
+                problem = "macOS refused the key block. Allow Input Monitoring, then click Keys again"
+                SystemModel.open("com.apple.preference.security?Privacy_ListenEvent"); openedOutside(); return
+            }
+            startWatchdog()
         } else {
+            stopWatchdog()
             stopTap()
             KeyPopup.hide()
+            problem = nil
         }
         withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { on = want }
     }
@@ -47,9 +61,33 @@ final class KeyBlock: ObservableObject {
     }
 
     private func stopTap() {
-        if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
+        if let tap { CGEvent.tapEnable(tap: tap, enable: false); CFMachPortInvalidate(tap) }
         if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
         tap = nil; source = nil
+    }
+
+    /// While the block is on, check twice a second that macOS has not switched the tap off (it does that when the app
+    /// is busy for a moment, and after sleep) and bring it back, or rebuild it if it is gone. This is what made the
+    /// block "sometimes not work": one disabled tap and every key went through.
+    private func startWatchdog() {
+        watchdog?.invalidate()
+        let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.recover() }
+        RunLoop.main.add(t, forMode: .common)
+        watchdog = t
+    }
+    private func stopWatchdog() { watchdog?.invalidate(); watchdog = nil }
+
+    private func recover() {
+        guard on else { return }
+        if let tap, CGEvent.tapIsEnabled(tap: tap) { return }
+        if let tap { CGEvent.tapEnable(tap: tap, enable: true); if CGEvent.tapIsEnabled(tap: tap) { return } }
+        stopTap(); startTap()
+        if tap == nil {
+            // Could not be rebuilt (permission taken away): say so instead of pretending the keys are blocked.
+            stopWatchdog(); KeyPopup.hide()
+            problem = "Keyboard block stopped: permission was removed"
+            withAnimation { on = false }
+        }
     }
 
     private func handle(_ type: CGEventType, _ e: CGEvent) -> Unmanaged<CGEvent>? {
@@ -142,6 +180,9 @@ struct KeyBlockPage: View {
                       subtitle: block.on ? "Every key is blocked. Clean away, then click here to turn it off."
                                          : "Blocks every key so you can clean the keyboard. The mouse and trackpad still work.",
                       on: block.on, action: { block.toggle() })
+            if let why = block.problem {
+                Text(why).font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 }
