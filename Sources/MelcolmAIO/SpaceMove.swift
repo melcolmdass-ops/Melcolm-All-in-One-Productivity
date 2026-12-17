@@ -23,6 +23,7 @@ final class SpaceDragModel: ObservableObject {
     var home: [String: CGRect] = [:]         // where everything sat when the drag began (cells slide, these don't)
     var source: String?                      // the display the app is dragged from
     var gap: CGFloat = 0                     // room the dragged app takes up
+    var grab: CGFloat = 0                    // where on the icon you grabbed it: pointer x minus the icon's centre x
     var droppedAt = Date.distantPast         // a drop isn't also a click
 
     /// Each bar (one per display) keeps its own cell frames, keyed "<bar display id>:<key>".
@@ -46,10 +47,11 @@ final class SpaceDragModel: ObservableObject {
     func f(_ k: String) -> CGRect? { frames["\(bar):\(k)"] }
     func h(_ k: String) -> CGRect? { home["\(bar):\(k)"] }
 
-    func begin(_ id: Int, model m: SpacesModel, bar b: CGDirectDisplayID = 0) {
+    func begin(_ id: Int, model m: SpacesModel, bar b: CGDirectDisplayID = 0, at start: CGPoint? = nil) {
         guard dragging != id else { return }
         bar = b
         home = frames
+        grab = (start?.x).map { $0 - (home["\(b):app-\(id)"]?.midX ?? $0) } ?? 0
         source = m.displays.first { g in g.spaces.contains { $0.id == id } }?.id
         gap = (f("app-\(id)")?.width ?? 30) + 2
         dragging = id
@@ -82,6 +84,15 @@ final class SpaceDragModel: ObservableObject {
 
     /// Works out the drop spot under the pointer (x only: the bar is one row).
     func update(_ p: CGPoint, offset o: CGSize, model m: SpacesModel) {
+        // The icon stays exactly under the pointer, wherever you grabbed it. The bar's layout moves while you drag
+        // (displays push aside, the banner widens the window), so the icon's real position is read back every move
+        // instead of trusting the raw drag distance.
+        let rawP = p
+        var o = o
+        if let id = dragging, let cur = f("app-\(id)") {
+            let natural = cur.midX - offset.width          // where the icon sits with no drag offset
+            o.width = (rawP.x - grab) - natural
+        }
         offset = o
         // The hint under the bar can widen the bar window, which shifts everything inside it;
         // measure that shift from the first display box (boxes never slide) and undo it.
