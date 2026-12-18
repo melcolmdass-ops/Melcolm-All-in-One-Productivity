@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the Melcolm Content Engine Works</title>
+<meta name="claude:search" content="A visual explainer of a content automation pipeline. Shows each automation as a box with its trigger, inputs, outputs and AI step, plus the daily loop, weekly ideas, five-video schedule and buyer-to-Discord plan. Clean, minimal flow diagrams and tables. Also called a workflow map or pipeline overview.">
+<style>
+:root{--ink:#16181d;--mute:#5d6470;--line:#e3e6eb;--bg:#f7f8fa;--card:#fff;--accent:#2f5bea;--ai:#eef2ff;--no:#fff7ed}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:980px;margin:0 auto;padding:48px 24px 96px}
+h1{font-size:2.1rem;line-height:1.2;margin:0 0 8px}
+h2{font-size:1.45rem;margin:64px 0 8px}
+h3{font-size:1.1rem;margin:0 0 4px}
+p{margin:8px 0}
+.lead{color:var(--mute);font-size:1.1rem}
+.status{display:inline-block;font-size:.8rem;font-weight:700;letter-spacing:.02em;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:2px 8px;background:#fff}
+.status.ns{color:#9a3412;border-color:#fed7aa;background:var(--no)}
+.status.bl{color:#7c2d12;border-color:#fdba74}
+.actions{background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:24px 28px;margin-top:32px}
+.actions ol{margin:8px 0 0;padding-left:22px}
+.actions li{margin:8px 0}
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:0;margin:24px 0}
+.step{flex:1 1 150px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-width:150px}
+.step b{display:block;font-size:.8rem;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.arrow{align-self:center;padding:0 8px;color:var(--mute);font-size:1.4rem}
+.step.ns{background:var(--no);border-style:dashed}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;margin:20px 0}
+.box.ns{border-style:dashed;background:var(--no)}
+.box header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.box code{font-size:.85rem;background:#f0f2f5;padding:2px 6px;border-radius:5px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.cell{border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:.95rem;background:#fff}
+.cell h4{margin:0 0 6px;font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.cell.ai{background:var(--ai);border-color:#c7d2fe}
+.cell ul{margin:0;padding-left:18px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:.95rem}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line)}
+th{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);background:#fafbfc}
+tr:last-child td{border-bottom:0}
+.note{color:var(--mute);font-size:.95rem}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.9rem;color:var(--mute);margin-top:12px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid #c7d2fe;background:var(--ai);vertical-align:-1px;margin-right:6px}
+.sw.d{border:1px dashed #fdba74;background:var(--no)}
+@media(max-width:760px){.grid{grid-template-columns:1fr 1fr}.arrow{display:none}.flow{gap:10px}}
+@media(max-width:480px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+
+<h1>How the Content Engine Works</h1>
+<p class="lead">A small robot that studies what goes viral, writes five videos a week for Mac users, and fills a posting schedule. It never posts anything by itself. A person approves every post.</p>
+
+<section class="actions">
+  <h2 style="margin-top:0">Next Actions</h2>
+  <p><b>Your Action Required:</b> 5 setup steps before the robot can run for real.</p>
+  <ol>
+    <li><b>Read and correct the Mac user description.</b> File: <code>content-engine/config/audience.md</code>. Claude wrote it from the app's code, not from real customers.</li>
+    <li><b>Check the competitor list.</b> File: <code>content-engine/config/competitors.csv</code>. Only WhichSpace is confirmed.</li>
+    <li><b>Add the secret key.</b> In GitHub, add <code>ANTHROPIC_API_KEY</code> under Settings, then Secrets and variables, then Actions. This lets the AI steps run.</li>
+    <li><b>Do one test run by hand.</b> Run the daily step once and read the result before trusting it.</li>
+    <li><b>Turn on the schedule.</b> Set the repo variable <code>CONTENT_ENGINE_ENABLED</code> to <code>true</code>.</li>
+  </ol>
+  <p class="note">Expected result: every morning new research appears, and every Sunday five video plans wait for your approval.</p>
+</section>
+
+<h2>The Big Picture</h2>
+<p>Read left to right. Solid boxes exist today. Dashed boxes are planned but not built.</p>
+<div class="flow">
+  <div class="step"><b>Every day</b>Spy on competitors and find viral posts</div><div class="arrow">&rarr;</div>
+  <div class="step"><b>Every Sunday</b>Turn a week of research into 15 ideas, keep the best 5</div><div class="arrow">&rarr;</div>
+  <div class="step"><b>Every Sunday</b>Write 5 video scripts and a schedule</div><div class="arrow">&rarr;</div>
+  <div class="step"><b>You</b>Approve each post</div><div class="arrow">&rarr;</div>
+  <div class="step ns"><b>Not built</b>Post to the 4 platforms</div><div class="arrow">&rarr;</div>
+  <div class="step ns"><b>Not built</b>Buyer joins Discord</div>
+</div>
+<div class="legend"><span><span class="sw"></span>Step where the AI does the work</span><span><span class="sw d"></span>Planned, not built</span></div>
+
+<h2>The Automations</h2>
+<p>Each box shows what starts it, what it reads, what it writes, and where the AI works.</p>
+
+<article class="box">
+  <header>
+    <div><h3>1. Daily Research</h3><p class="note">Command: <code>engine.py daily</code></p></div>
+    <span class="status bl">Status: Blocked</span>
+  </header>
+  <p class="note">Code is written and tested with a pretend AI reply. It is blocked from a real run until the secret key is added and the Mac user description is confirmed.</p>
+  <div class="grid">
+    <div class="cell"><h4>Starts when</h4>Every day at 14:00 UTC (6 AM Pacific in winter). Or by hand.</div>
+    <div class="cell"><h4>Reads</h4><ul><li>Mac user description</li><li>Competitor list</li><li>Watch list</li><li>Links already saved</li></ul></div>
+    <div class="cell ai"><h4>AI step</h4>Claude searches the web. It checks competitors from the last 48 hours and finds 5 to 10 viral posts from the last 14 days that fit a Mac user. It must give a real link for each. It never guesses numbers.</div>
+    <div class="cell"><h4>Writes</h4><ul><li>New rows in <code>daily_research.csv</code></li><li>New names in <code>watchlist.csv</code></li><li>A short report in <code>reports/DATE.md</code></li></ul></div>
+  </div>
+</article>
+
+<article class="box">
+  <header>
+    <div><h3>2. Weekly Ideas</h3><p class="note">Command: <code>engine.py weekly</code></p></div>
+    <span class="status bl">Status: Blocked</span>
+  </header>
+  <p class="note">Same reason as Daily Research.</p>
+  <div class="grid">
+    <div class="cell"><h4>Starts when</h4>Every Sunday at 15:00 UTC. Or by hand.</div>
+    <div class="cell"><h4>Reads</h4><ul><li>Last 7 days of research</li><li>Last 7 daily reports</li><li>Mac user description</li></ul></div>
+    <div class="cell ai"><h4>AI step</h4>Claude looks for patterns, then writes 15 video ideas. Each idea gets two scores from 1 to 5: how viral it could be, and how well it fits a Mac user. No web search here.</div>
+    <div class="cell"><h4>Writes</h4><ul><li><code>ideas/WEEK.json</code></li><li><code>ideas/WEEK.md</code> with the top 5</li></ul></div>
+  </div>
+  <p class="note"><b>How the top 5 are picked:</b> an idea needs a Mac fit of 4 or more. Then the two scores are added up and the highest 5 win. If fewer than 5 pass, the engine shows fewer. It does not pad the list.</p>
+</article>
+
+<article class="box">
+  <header>
+    <div><h3>3. Video Scripts and Schedule</h3><p class="note">Command: <code>engine.py videos</code></p></div>
+    <span class="status bl">Status: Blocked</span>
+  </header>
+  <p class="note">Same reason as Daily Research.</p>
+  <div class="grid">
+    <div class="cell"><h4>Starts when</h4>Every Sunday, after the weekly ideas. Or by hand.</div>
+    <div class="cell"><h4>Reads</h4><ul><li>The top 5 ideas</li><li>Mac user description</li></ul></div>
+    <div class="cell ai"><h4>AI step</h4>Claude writes one script per idea, 15 to 45 seconds long. It includes the opening line, voiceover, on-screen text, a shot list, one call to action, and a caption for each platform. It only claims features listed in the Mac user file.</div>
+    <div class="cell"><h4>Writes</h4><ul><li>5 files in <code>videos/WEEK/</code></li><li>Rows in <code>schedule.csv</code>, each marked Awaiting Approval</li></ul></div>
+  </div>
+  <p class="note"><b>Important:</b> this step writes scripts only. It does not make the video files.</p>
+</article>
+
+<article class="box ns">
+  <header>
+    <div><h3>4. Making the Videos</h3><p class="note">No command yet</p></div>
+    <span class="status ns">Status: Not Started</span>
+  </header>
+  <div class="grid">
+    <div class="cell"><h4>Starts when</h4>Not decided.</div>
+    <div class="cell"><h4>Reads</h4>The script and shot list.</div>
+    <div class="cell"><h4>AI step</h4>Not decided. A video tool has not been chosen.</div>
+    <div class="cell"><h4>Writes</h4>Finished video files. Some shots need a real screen recording of the app.</div>
+  </div>
+</article>
+
+<article class="box ns">
+  <header>
+    <div><h3>5. Approving and Posting</h3><p class="note">No command yet</p></div>
+    <span class="status ns">Status: Not Started</span>
+  </header>
+  <div class="grid">
+    <div class="cell"><h4>Starts when</h4>You change a schedule row from Awaiting Approval to Approved.</div>
+    <div class="cell"><h4>Reads</h4>Rows in <code>schedule.csv</code> marked Approved.</div>
+    <div class="cell"><h4>AI step</h4>None planned.</div>
+    <div class="cell"><h4>Writes</h4>Posts on TikTok, Instagram, YouTube and X. Nothing reads the Approved label today. The scheduler tool and the accounts are not chosen.</div>
+  </div>
+</article>
+
+<h2>The 5-Video Weekly Schedule</h2>
+<p>One new video per day for five days. The same video goes to all four platforms. Times are Vancouver time.</p>
+<table>
+  <thead><tr><th>Day</th><th>Video</th><th>TikTok</th><th>Instagram</th><th>YouTube</th><th>X</th></tr></thead>
+  <tbody>
+    <tr><td>Day 1</td><td>Video 1</td><td rowspan="5">9:00 AM</td><td rowspan="5">9:30 AM</td><td rowspan="5">10:00 AM</td><td rowspan="5">10:30 AM</td></tr>
+    <tr><td>Day 2</td><td>Video 2</td></tr>
+    <tr><td>Day 3</td><td>Video 3</td></tr>
+    <tr><td>Day 4</td><td>Video 4</td></tr>
+    <tr><td>Day 5</td><td>Video 5</td></tr>
+  </tbody>
+</table>
+<p class="note">Day 1 is the day after the weekly run, unless you pick a start date. That makes 20 rows a week. Every row starts as Awaiting Approval. Each row can carry its own tracking link, once you add your buy link in <code>engine.json</code>.</p>
+
+<h2>Buyer to Discord Path</h2>
+<p><span class="status ns">Status: Not Started</span> Nothing here is built. This is the plan, so you can see how a viewer becomes a member.</p>
+<div class="flow">
+  <div class="step ns"><b>1. Watch</b>Viewer sees a video on one of 4 platforms</div><div class="arrow">&rarr;</div>
+  <div class="step ns"><b>2. Click</b>Link in bio, with a tracking tag for platform and video</div><div class="arrow">&rarr;</div>
+  <div class="step ns"><b>3. Buy</b>Buyer purchases Melcolm</div><div class="arrow">&rarr;</div>
+  <div class="step ns"><b>4. Invite</b>Buyer receives a Discord invite</div><div class="arrow">&rarr;</div>
+  <div class="step ns"><b>5. Learn</b>Buyer answers a few questions, which fills the gaps in the Mac user description</div>
+</div>
+<table>
+  <thead><tr><th>Piece</th><th>Status</th><th>What exists</th></tr></thead>
+  <tbody>
+    <tr><td>Tracking link per video and platform</td><td>Status: In Progress</td><td>The engine builds the link when a buy link is set. The buy link is empty today.</td></tr>
+    <tr><td>Buy page and checkout</td><td>Status: Not Started</td><td>Not in this project.</td></tr>
+    <tr><td>Discord server and invite step</td><td>Status: Not Started</td><td>Not in this project.</td></tr>
+    <tr><td>Questions for new buyers</td><td>Status: Not Started</td><td>Not in this project.</td></tr>
+  </tbody>
+</table>
+
+<h2>Safety Rules Built In</h2>
+<ul>
+  <li>The engine <b>never posts</b> anywhere. It only reads and writes files.</li>
+  <li>Every research row needs a <b>real link</b>. Missing numbers say "not visible".</li>
+  <li>Every post waits for <b>your approval</b>.</li>
+  <li>Results go to a separate branch, <code>content-engine-data</code>, so you can read them before anything else happens.</li>
+  <li>Videos may only claim features listed in the Mac user file.</li>
+</ul>
+
+<h2>Where Things Live</h2>
+<ul>
+  <li>Engine code and data: <code>content-engine/</code> in the Melcolm-All-in-One-Productivity repository.</li>
+  <li>This page: <code>content-engine-site/index.html</code> in the same repository.</li>
+</ul>
+<p class="note">This page describes the engine as written in the repository. It does not read live data.</p>
+
+</main>
+</body>
+</html>
+<!-- Served by Cloudflare from the content-engine-site folder. -->
