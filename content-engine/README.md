@@ -17,8 +17,8 @@ Add `--dry-run` to any step to see the exact prompt without calling anything.
 
 ## Before the first live run (the owner must do these)
 
-1. Replace `config/audience.md` with the real core Mac user (3 answers). Delete the word UNCONFIRMED. Until then the engine refuses to run live.
-2. Add a first list of competitors to `config/competitors.csv` (name, link, notes).
+1. Read `config/audience.md`. It is a DRAFT written by Claude from the app's code. Correct anything wrong. If you ever put the word UNCONFIRMED back in it, the engine refuses to run live.
+2. Check `config/competitors.csv`. Only WhichSpace comes from the code. The other names are unverified guesses for the agent to confirm.
 3. Create the repo secret `ANTHROPIC_API_KEY` (Settings, Secrets and variables, Actions).
 4. Optional: put your buy-link in `config/engine.json` as `tracking_link_base` so each video gets its own tracking link.
 5. Turn the schedule on: set the repo variable `CONTENT_ENGINE_ENABLED` to `true`.
