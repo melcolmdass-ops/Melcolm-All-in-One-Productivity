@@ -1,0 +1,14 @@
+{
+  "model": "claude-sonnet-5-5",
+  "web_search_tool_type": "web_search_20250305",
+  "max_web_searches": 15,
+  "max_tokens": 8000,
+  "timezone": "America/Vancouver",
+  "viral_examples_per_day": [5, 10],
+  "videos_per_week": 5,
+  "min_mac_fit_for_video": 4,
+  "platforms": ["TikTok", "Instagram", "YouTube", "X"],
+  "post_times_local": {"TikTok": "09:00", "Instagram": "09:30", "YouTube": "10:00", "X": "10:30"},
+  "tracking_link_base": "",
+  "require_approval": true
+}
