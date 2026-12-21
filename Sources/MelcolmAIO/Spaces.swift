@@ -108,10 +108,16 @@ final class SpacesModel: ObservableObject {
             let c = ((d["Current Space"] as? NSDictionary)?["ManagedSpaceID"] as? Int) ?? 0
             groups.append(DisplayGroup(id: (d["Display Identifier"] as? String) ?? "\(i)", number: i + 1, spaces: list, currentID: c))
         }
+        // (read before `displays` is replaced)
+        var known: [Int: [SpaceApp]] = [:]
+        for g in displays { for s in g.spaces where s.isFullscreen && s.window != 0 { if let x = apps[s.id], !x.isEmpty { known[s.window] = x } } }
         if groups != displays { displays = groups }
         let sp = SpaceMover.splitIDs()
         if sp != split { split = sp }
-        let a = Self.appsBySpace(allIDs, split: sp)
+        var a = Self.appsBySpace(allIDs, split: sp)
+        // A full-screen Space that was just (re)made reports no windows for a moment while macOS animates it, which made the
+        // app's icon vanish (a plain box showed) for a few seconds. Keep the icon it had until the real answer arrives.
+        for g in groups { for s in g.spaces where s.isFullscreen && s.window != 0 && (a[s.id] ?? []).isEmpty { if let x = known[s.window] { a[s.id] = x } } }
         if a != apps { apps = a }
     }
 
@@ -176,9 +182,12 @@ final class SpacesModel: ObservableObject {
 
     /// While a dragged app is being moved, show it in its new place straight away.
     private var holding = false
+    private var movingWindow = 0
     func preview(moving id: Int, to t: SpaceDrop) {
         guard let item = displays.flatMap(\.spaces).first(where: { $0.id == id }) else { return }
         holding = true
+        movingWindow = item.window
+        if case .desktop = t { movingWindow = -item.window }   // negative: wait for its full-screen Space to be gone
         var gs = displays.map { g in DisplayGroup(id: g.id, number: g.number, spaces: g.spaces.filter { $0.id != id }, currentID: g.currentID) }
         if case .slot(let d, let k) = t, let i = gs.firstIndex(where: { $0.id == d }) {
             let g = gs[i]
@@ -188,10 +197,24 @@ final class SpacesModel: ObservableObject {
         }
         displays = gs
     }
+    /// The preview stays up until macOS really shows the moved app's Space in its new place (or gone, for a desktop drop),
+    /// so the bar never flashes the old or half-made state. Gives up after 5 seconds.
     func endPreview() {
-        holding = false
-        refresh()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self.refresh() }
+        let want = movingWindow, deadline = Date().addingTimeInterval(5)
+        func settled() -> Bool {
+            let wid = abs(want)
+            guard wid != 0 else { return true }
+            let present = (SpaceMover.raw()).contains { d in ((d["Spaces"] as? [NSDictionary]) ?? []).contains { ($0["type"] as? Int) == 4 && SpaceMover.wid($0) == wid } }
+            return want > 0 ? present : !present
+        }
+        func poll() {
+            if settled() || Date() > deadline {
+                holding = false
+                refresh()
+                for d in [0.4, 1.2] { DispatchQueue.main.asyncAfter(deadline: .now() + d) { self.refresh() } }
+            } else { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { poll() } }
+        }
+        poll()
     }
 
     func jump(toNumber n: Int) {
