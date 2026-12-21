@@ -121,7 +121,7 @@ struct HintSettings: View {
                 Toggle("", isOn: $auto).labelsHidden()
             }
             Hairline().padding(.vertical, 2)
-            ForEach(Hint.allCases) { h in row(h) }
+            ForEach(Hint.allCases.filter { $0 != .space }) { h in row(h) }   // the Space reminder lives in Look ▸ Space reminder
             Button { Hint.allCases.forEach { $0.showAgain() }; tick.objectWillChange.send() } label: {
                 Label("Show every hint again", systemImage: "arrow.counterclockwise").font(.system(size: 11, weight: .semibold)).foregroundStyle(accent)
             }.buttonStyle(.plain).padding(.top, 2)
