@@ -1119,15 +1119,13 @@ struct DragZonesCard: View {
                             HStack(spacing: 8) {
                                 Text("Custom").font(.system(size: 12, weight: .bold))
                                 Text("Left").font(.system(size: 11)).foregroundStyle(.secondary)
-                                TextField("", value: $customLeft, format: .number).textFieldStyle(.roundedBorder).frame(width: 52)
+                                PercentField(value: $customLeft)
                                 Text("%").font(.system(size: 11)).foregroundStyle(.secondary)
                                 Text("Right").font(.system(size: 11)).foregroundStyle(.secondary).padding(.leading, 6)
-                                TextField("", value: $customRight, format: .number).textFieldStyle(.roundedBorder).frame(width: 52)
+                                PercentField(value: $customRight)
                                 Text("%").font(.system(size: 11)).foregroundStyle(.secondary)
                                 Spacer(minLength: 0)
                             }
-                            .onChange(of: customLeft) { _, v in let c = min(100, max(10, v)); if c != v { customLeft = c }; rev += 1 }
-                            .onChange(of: customRight) { _, v in let c = min(100, max(10, v)); if c != v { customRight = c }; rev += 1 }
                             category("Window views", "rectangle.split.3x1.fill", "Arranges the window you drop with your most recent other windows, straight away.")
                                 .padding(.top, 6)
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
@@ -1255,13 +1253,48 @@ struct DragZonesCard: View {
         return Button { withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { set(sel, id) } } label: {
             VStack(spacing: 4) {
                 if let l { Image(nsImage: l.picture) } else { Image(systemName: id == "hide" ? "eye.slash" : id == "minimize" ? "minus.rectangle" : WindowView(rawValue: id)?.icon ?? "nosign").font(.system(size: 14)).frame(height: 20) }
-                Text(title).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(title).font(.system(size: 10, weight: .semibold)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity).padding(.vertical, 7)
             .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(picked ? accent.opacity(0.3) : Color.white.opacity(0.05)))
             .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(picked ? accent : .white.opacity(0.1), lineWidth: picked ? 1.5 : 1))
             .contentShape(Rectangle())
         }.buttonStyle(PressStyle())
+    }
+}
+
+/// A small whole-number box for a percentage. You can type, clear and retype freely;
+/// the number is kept between 10 and 100 only when you press Return or click away. (AppKit field: no @State, the command-line tools cannot build SwiftUI macros.)
+struct PercentField: NSViewRepresentable {
+    @Binding var value: Int
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    func makeNSView(context: Context) -> NSTextField {
+        let f = NSTextField(string: String(value))
+        f.alignment = .center; f.bezelStyle = .roundedBezel; f.isBezeled = true
+        f.focusRingType = .none
+        f.delegate = context.coordinator
+        f.widthAnchor.constraint(equalToConstant: 56).isActive = true
+        return f
+    }
+    func updateNSView(_ f: NSTextField, context: Context) {
+        context.coordinator.parent = self
+        // Don't touch the box while you're typing in it.
+        if f.currentEditor() == nil, f.stringValue != String(value) { f.stringValue = String(value) }
+    }
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        var parent: PercentField
+        init(_ p: PercentField) { parent = p }
+        func controlTextDidChange(_ n: Notification) {
+            guard let f = n.object as? NSTextField else { return }
+            let digits = String(f.stringValue.filter(\.isNumber).prefix(3))
+            if digits != f.stringValue { f.stringValue = digits }
+        }
+        func controlTextDidEndEditing(_ n: Notification) {
+            guard let f = n.object as? NSTextField else { return }
+            let v = min(100, max(10, Int(f.stringValue) ?? parent.value))
+            parent.value = v
+            f.stringValue = String(v)
+        }
     }
 }
 
