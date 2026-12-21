@@ -237,7 +237,7 @@ final class OptionDrag: ObservableObject {
                     guard let self, let w else { return }
                     Self.waitSettled()
                     pending = Self.keptOnScreen(origin: spot, window: w, pointer: drop, screens: scr.map { ($0.cg, $0.vis) })
-                    pump()
+                    pump(w)
                 }
                 // The real window is there now: the copy melts away.
                 DispatchQueue.main.async { self.fadeGhost(.settle, after: 0.22) }
@@ -294,15 +294,18 @@ final class OptionDrag: ObservableObject {
         }
         for attempt in 0..<(WindowView.stageManager ? 7 : 4) {
             var sz = r.size
+            // Position first, so a window coming from another display is not size-limited by its old one; then size; then position again.
+            var first = r.origin
+            if let v = AXValueCreate(.cgPoint, &first) { AXUIElementSetAttributeValue(win, kAXPositionAttribute as CFString, v) }
             if let v = AXValueCreate(.cgSize, &sz) { AXUIElementSetAttributeValue(win, kAXSizeAttribute as CFString, v) }
             var o = origin(for: current()?.size ?? r.size)
             if let v = AXValueCreate(.cgPoint, &o) { AXUIElementSetAttributeValue(win, kAXPositionAttribute as CFString, v) }
             Thread.sleep(forTimeInterval: attempt == 0 ? 0.05 : WindowView.stageManager ? 0.25 : 0.15)
             guard let c = current() else { break }
             let want = origin(for: c.size)
-            let placed = abs(c.minX - want.x) < 4 && abs(c.minY - want.y) < 4
-            let sized = abs(c.width - r.width) < 4 && abs(c.height - r.height) < 4
-            if placed && (sized || attempt >= 1) { break }    // an app that can't get any smaller is accepted on the second look
+            let placed = abs(c.minX - want.x) < 2 && abs(c.minY - want.y) < 2
+            let sized = abs(c.width - r.width) < 2 && abs(c.height - r.height) < 2
+            if placed && (sized || attempt >= 2) { break }    // an app that can't get any smaller is accepted on the second look
         }
         if hadEnh { AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue) }
     }
@@ -746,8 +749,9 @@ final class OptionDrag: ObservableObject {
     }
 
     /// One move in flight at a time, always to the latest pointer spot (skips stale ones). Never touches the main thread.
-    private func pump() {
-        guard let win else { return }
+    private func pump(_ target: AXUIElement? = nil) {
+        // The caller passes the window it captured: `win` is already cleared by the time a drop's move runs.
+        guard let win = target ?? self.win else { return }
         lock.lock(); if pumping { lock.unlock(); return }; pumping = true; lock.unlock()
         mover.async { [weak self] in
             guard let self else { return }
