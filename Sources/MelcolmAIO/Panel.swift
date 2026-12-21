@@ -119,6 +119,8 @@ struct BandCaption: View {
 struct PanelView: View {
     @EnvironmentObject var state: IslandState
     @AppStorage("settingsPage") var settingsPage = "Basics"
+    @AppStorage("settingsInPage") var settingsInPage = false
+    @AppStorage("settingsSearch") var settingsSearch = ""
     @ObservedObject var notes = NotificationsModel.shared
     @AppStorage("showSpaceHint") var showHint = true
     @AppStorage("pageTabs") var pageTabsRaw = PanelPage.defaultTabs
@@ -166,10 +168,19 @@ struct PanelView: View {
                         }.buttonStyle(PressStyle()).foregroundStyle(.white.opacity(0.85)).frame(width: 64, alignment: .leading)
                         .help("Back (Esc)")
                         Spacer()
-                        Text(state.page.title).font(.system(size: 15, weight: .heavy))
-                        Spacer()
-                        Color.clear.frame(width: 64, height: 1)
+                        if state.page == .settings && settingsInPage {
+                            Button { settingsInPage = false; settingsSearch = "" } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "square.grid.2x2.fill").font(.system(size: 10, weight: .bold))
+                                    Text("Main settings").font(.system(size: 11, weight: .heavy))
+                                }
+                                .padding(.horizontal, 10).frame(height: 26).background(Capsule().fill(.white.opacity(0.1))).contentShape(Capsule())
+                            }.buttonStyle(PressStyle()).foregroundStyle(.white.opacity(0.9)).help("Back to the main settings page")
+                        } else {
+                            Color.clear.frame(width: 64, height: 1)
+                        }
                     }
+                    .overlay(Text(state.page.title).font(.system(size: 15, weight: .heavy)).allowsHitTesting(false))
                     Hairline()
                     JumpScroll { content.frame(maxWidth: .infinity) }
                 }
@@ -192,7 +203,7 @@ struct PanelView: View {
                 if labelUtility { BandCaption(text: "Utility bar", icon: "slider.horizontal.3", color: Band.utilityText).padding(.leading, 4) }
                 HStack(spacing: 10) {
                     UtilityBar(items: PanelPage.utility(utilityRaw))
-                    Button { state.page = .settings } label: {
+                    Button { settingsInPage = false; settingsSearch = ""; state.page = .settings } label: {
                         Image(systemName: "gearshape.fill").font(.system(size: 12))
                             .frame(width: 34, height: 34).background(Circle().fill(.white.opacity(0.1)))
                     }.buttonStyle(PressStyle()).help("Settings")
@@ -266,7 +277,7 @@ struct PanelView: View {
 
     /// A short reminder under the bar (only when you open it yourself, not on hover): the arrows change Space and wrap around.
     var spaceHint: some View {
-        SpaceHintBox { settingsPage = SettingsTab.Page.shortcuts.rawValue; state.page = .settings }
+        SpaceHintBox { settingsPage = SettingsTab.Page.shortcuts.rawValue; settingsInPage = true; state.page = .settings }
     }
 
     @ViewBuilder var content: some View { Self.pageContent(state.page) }

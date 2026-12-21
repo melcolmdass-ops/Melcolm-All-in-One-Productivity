@@ -451,6 +451,69 @@ struct SettingsTab: View {
             }
         }
     }
+    /// The sub-pages of a tab (empty when the tab is a single page).
+    static func subs(_ p: Page) -> [String] {
+        switch p {
+        case .look: ["Colours", "Look", "Words"]
+        case .behavior: ["Mouse", "Pop-ups", "Dragging"]
+        case .system: ["Access", "Notifications", "What's new", "About"]
+        default: []
+        }
+    }
+    static func subIcon(_ s: String) -> String {
+        switch s {
+        case "Colours": "paintpalette.fill"; case "Look": "eye.fill"; case "Words": "text.bubble.fill"
+        case "Mouse": "cursorarrow"; case "Pop-ups": "bubble.left.fill"; case "Dragging": "hand.draw.fill"
+        case "Access": "lock.shield.fill"; case "Notifications": "bell.badge.fill"; case "What's new": "sparkles"
+        default: "info.circle.fill"
+        }
+    }
+    func openPage(_ g: Page, _ sub: String?) {
+        page = g.rawValue; search = ""
+        if let sub { Prefs.d.set(sub, forKey: "sub." + g.rawValue) }
+        inPage = true
+    }
+
+    /// The main settings page: one wide bar per tab. A bar with sub-pages opens in place (one at a time) into big blocks, three to a row.
+    @ViewBuilder var mainMenu: some View {
+        VStack(spacing: 8) {
+            ForEach(Page.allCases, id: \.self) { g in
+                let subs = Self.subs(g), open = openBar == g.rawValue
+                VStack(spacing: 8) {
+                    Button {
+                        if subs.isEmpty { openPage(g, nil) } else { withAnimation(.easeInOut(duration: 0.2)) { openBar = open ? "" : g.rawValue } }
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: g.icon).font(.system(size: 20, weight: .bold)).frame(width: 30)
+                            Text(g.rawValue).font(.system(size: 15, weight: .heavy))
+                            Spacer()
+                            Image(systemName: subs.isEmpty ? "chevron.right" : "chevron.down").font(.system(size: 12, weight: .bold))
+                                .rotationEffect(.degrees(open ? 180 : 0))
+                        }
+                        .foregroundStyle(.white).padding(.horizontal, 16).frame(maxWidth: .infinity).frame(height: 60)
+                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(open ? AnyShapeStyle(accent) : AnyShapeStyle(Color(white: 0.15))))
+                        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }.buttonStyle(PressStyle())
+                    if open {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                            ForEach(subs, id: \.self) { s in
+                                Button { openPage(g, s) } label: {
+                                    VStack(spacing: 6) {
+                                        Image(systemName: Self.subIcon(s)).font(.system(size: 20, weight: .bold))
+                                        Text(s).font(.system(size: 12, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.75)
+                                    }
+                                    .foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 78)
+                                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(white: 0.15)))
+                                    .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                }.buttonStyle(PressStyle())
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// What the search box can find: a few words and the tab it's on.
     static let searchIndex: [(String, Page, String)] = [
         ("Show on every display", .homeBar, "Show on every display"), ("Height of the bar", .homeBar, "Height"), ("Icon size", .homeBar, "Icon size"),
@@ -502,6 +565,8 @@ struct SettingsTab: View {
     }
     @AppStorage("settingsPage") var page = Page.basics.rawValue
     @AppStorage("settingsSearch") var search = ""
+    @AppStorage("settingsInPage") var inPage = false
+    @AppStorage("settingsOpenBar") var openBar = ""
     @AppStorage("aboutOpen") var aboutOpen = ""
     @AppStorage("confirmReset") var confirmReset = false
     @AppStorage("islandSize") var size = "large"
@@ -529,24 +594,6 @@ struct SettingsTab: View {
     var body: some View {
         VStack(spacing: 10) {
             let cur = Page.from(page)
-            // Seven big tiles (icon over name) in two rows, wide enough that no name is cut short.
-            VStack(spacing: 6) { ForEach([Array(Page.allCases.prefix(4)), Array(Page.allCases.dropFirst(4))], id: \.first!) { row in
-                HStack(spacing: 6) {
-                    ForEach(row, id: \.self) { g in
-                        let on = g == cur && search.isEmpty
-                        Button { page = g.rawValue; search = "" } label: {
-                            VStack(spacing: 3) {
-                                Image(systemName: g.icon).font(.system(size: 17, weight: .bold))
-                                Text(g.rawValue).font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
-                            }
-                            .foregroundStyle(on ? .white : .white.opacity(0.7))
-                            .padding(.horizontal, 4).frame(maxWidth: .infinity).frame(height: 52)
-                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? AnyShapeStyle(accent) : AnyShapeStyle(Color(white: 0.15))))
-                            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        }.buttonStyle(PressStyle()).help(g.rawValue)
-                    }
-                }
-            } }
             // Search every setting.
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
@@ -560,6 +607,8 @@ struct SettingsTab: View {
                 .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 1)))
             if !search.isEmpty {
                 searchResults
+            } else if !inPage {
+                mainMenu
             } else {
                 HintGate(.pictures) { SettingsVisual(page: cur.picture.0, titleOverride: cur.rawValue, captionOverride: cur.picture.1) }
                 switch cur {
@@ -605,7 +654,7 @@ struct SettingsTab: View {
                 }
                 ForEach(Array(hits.enumerated()), id: \.offset) { i, h in
                     if i > 0 { Hairline() }
-                    Button { page = h.1.rawValue; search = ""; Self.selectSub(h.1, h.2); SettingsJump.shared.go(h.2) } label: {
+                    Button { page = h.1.rawValue; search = ""; inPage = true; Self.selectSub(h.1, h.2); SettingsJump.shared.go(h.2) } label: {
                         HStack(spacing: 8) {
                             Image(systemName: h.1.icon).font(.system(size: 11, weight: .bold)).foregroundStyle(accent).frame(width: 18)
                             Text(h.0).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
@@ -660,7 +709,7 @@ struct SettingsTab: View {
             row("Open at login") { Toggle("", isOn: Binding(get: { LaunchAtLogin.isOn }, set: { LaunchAtLogin.set($0) })).labelsHidden() }
         }
         section("Looking for more?", "magnifyingglass") {
-            Text("Use the tiles above, or type in the search box. Colours are in Look. Pop-ups and dragging are in Behavior. Permissions are in System.")
+            Text("Use the Main settings button above, or type in the search box. Colours are in Look. Pop-ups and dragging are in Behavior. Permissions are in System.")
                 .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }

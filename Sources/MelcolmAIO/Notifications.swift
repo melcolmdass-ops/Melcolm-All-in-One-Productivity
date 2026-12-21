@@ -287,7 +287,7 @@ struct NotificationsPage: View {
                     Text(model.items.isEmpty ? (NotificationsModel.matchSystem ? "Matches System Settings ▸ Notifications" : "Showing the apps you picked") : "\(model.items.count) from \(model.groups.count) app\(model.groups.count == 1 ? "" : "s")")
                         .font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                     Spacer()
-                    Button { Prefs.d.set("Notifications", forKey: "sub.System"); settingsPage = SettingsTab.Page.system.rawValue; state.page = .settings } label: {
+                    Button { Prefs.d.set("Notifications", forKey: "sub.System"); Prefs.d.set(true, forKey: "settingsInPage"); settingsPage = SettingsTab.Page.system.rawValue; state.page = .settings } label: {
                         Image(systemName: "gearshape").font(.system(size: 11, weight: .semibold)).frame(width: 24, height: 24)
                             .background(Circle().fill(.white.opacity(0.1)))
                     }.buttonStyle(PressStyle()).help("Notification settings")

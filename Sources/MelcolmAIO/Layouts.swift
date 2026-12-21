@@ -44,11 +44,11 @@ struct WindowLayout: Identifiable {
     static func find(_ id: String) -> WindowLayout? {
         if id == "cleft" {
             let p = customPercent("customLeftPct")
-            return WindowLayout(id: id, title: "Left \(p)%", x: 0, y: 0, w: CGFloat(p) / 100, h: 1)
+            return WindowLayout(id: id, title: "Left \(p)% (custom)", x: 0, y: 0, w: CGFloat(p) / 100, h: 1)
         }
         if id == "cright" {
             let p = customPercent("customRightPct")
-            return WindowLayout(id: id, title: "Right \(p)%", x: 1 - CGFloat(p) / 100, y: 0, w: CGFloat(p) / 100, h: 1)
+            return WindowLayout(id: id, title: "Right \(p)% (custom)", x: 1 - CGFloat(p) / 100, y: 0, w: CGFloat(p) / 100, h: 1)
         }
         return all.first { $0.id == id }
     }

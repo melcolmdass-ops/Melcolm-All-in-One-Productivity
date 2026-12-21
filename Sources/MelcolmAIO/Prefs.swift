@@ -64,7 +64,7 @@ enum Prefs {
 
     /// Settings that only remember where you are in the app (which tab is open, which spot is picked).
     /// Changing them never needs the bar re-measured or the hotkeys re-registered.
-    static let viewOnly: Set<String> = ["settingsPage", "settingsSearch", "aboutOpen", "confirmReset", "zoneSelected", "notchHover", "draftShortcutName", "draftShortcutTarget",
+    static let viewOnly: Set<String> = ["settingsPage", "settingsSearch", "settingsInPage", "settingsOpenBar", "aboutOpen", "confirmReset", "zoneSelected", "notchHover", "draftShortcutName", "draftShortcutTarget",
                                         "utilityOpen", "advancedOpen", "showSpaceHint", "labelMain", "labelPageBar", "labelUtility", "pageTabs", "colRev"]
     private static var lastSeen: [String: NSDictionary] = [:]
     /// True when a setting other than the view-only ones changed since the last call with this `tag`.
