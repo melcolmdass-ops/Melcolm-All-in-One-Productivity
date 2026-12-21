@@ -410,11 +410,11 @@ struct SettingsTab: View {
     enum Section: String, CaseIterable { case notifications = "Notifications", general = "General", commands = "Commands", bar = "Bar", display = "Display on bar", spaces = "Spaces", dragging = "Dragging", mouse = "Mouse", hover = "Hover bar", panel = "Pages", pageBar = "Page bar", utility = "Utility Bar", focus = "Focus Workflows", feedback = "Feedback & Pop-ups", colors = "Colors", look = "Display", rules = "Master Rules", updates = "Update Log" }
     /// Seven tabs; most split into sub-tabs, each a clearly named section.
     enum Page: String, CaseIterable {
-        case mainBar = "Pre-hover Bar", pages = "Pages", display = "Display & Colors", mouse = "Mouse & Pop-ups", dragging = "Dragging", startup = "Startup & Permissions", notifications = "Notifications", general = "General"
+        case mainBar = "Pre-hover Bar", pages = "Pages", display = "Display & Colors", mouse = "Mouse & Pop-ups", dragging = "Dragging", startup = "Startup & Permissions", shortcuts = "Keyboard Shortcuts", notifications = "Notifications", general = "General"
         var icon: String {
             switch self {
             case .mainBar: "menubar.rectangle"; case .pages: "square.grid.2x2.fill"; case .display: "paintpalette.fill"
-            case .mouse: "cursorarrow.rays"; case .dragging: "hand.draw.fill"; case .startup: "power"; case .notifications: "bell.badge.fill"; case .general: "gearshape.fill"
+            case .mouse: "cursorarrow.rays"; case .dragging: "hand.draw.fill"; case .startup: "power"; case .shortcuts: "command"; case .notifications: "bell.badge.fill"; case .general: "gearshape.fill"
             }
         }
         /// The picture at the top of the tab, and what it says.
@@ -426,8 +426,9 @@ struct SettingsTab: View {
             case .mouse: (.hover, "How the island reacts to the pointer, and every pop-up in one list.")
             case .dragging: (.dragging, "Hold a key and drag any window, snap it, or drop it on the bar.")
             case .startup: (.general, "Open the app at login, and everything macOS has to allow for it to work.")
+            case .shortcuts: (.commands, "Every keyboard shortcut in one place: change a key or turn one off.")
             case .notifications: (.notifications, "Show exactly what System Settings allows, or pick the apps yourself.")
-            case .general: (.general, "Keyboard shortcuts, what's new, master rules, reset and quit.")
+            case .general: (.general, "What's new, master rules, reset and quit.")
             }
         }
         /// Old saved names (and `-settingsPage` test values) still land on the right tab.
@@ -439,6 +440,7 @@ struct SettingsTab: View {
             case "Pages", "Utility Bar", "Focus Workflows": return .pages
             case "Mouse", "Hover bar", "Feedback & Pop-ups": return .mouse
             case "Start up", "Open at login", "Permissions": return .startup
+            case "Commands", "Shortcuts", "Keyboard Shortcuts": return .shortcuts
             default: return .general
             }
         }
@@ -469,7 +471,7 @@ struct SettingsTab: View {
         ("Open at login", .startup, "Open at login"), ("Permissions: everything the app needs", .startup, "Permissions"),
         ("Accessibility permission", .startup, "perm.ax"), ("Full Disk Access permission (notifications)", .startup, "perm.fda"),
         ("Screen Recording permission", .startup, "perm.screen"), ("Chrome control permission (music)", .startup, "perm.chrome"), ("Location permission (Wi-Fi names)", .startup, "perm.loc"),
-        ("Keyboard shortcuts (commands)", .general, "Keyboard shortcuts"),
+        ("Keyboard shortcuts (commands)", .shortcuts, "Keyboard shortcuts"),
         ("Update Log: what's new", .general, "Update Log"), ("Master Rules", .general, "Master Rules"), ("Reset all settings", .general, "Danger zone"), ("Quit Melcolm", .general, "Danger zone"),
     ]
     /// Which sub-tab holds a searchable setting, so a search jump opens the right one.
@@ -485,7 +487,7 @@ struct SettingsTab: View {
         case .dragging:
             sub = anchor == "drag.snap" ? "Snap" : anchor == "drag.bar" ? "On the bar" : "Hold & drag"
         case .general:
-            sub = anchor == "Keyboard shortcuts" ? "Shortcuts" : anchor == "Update Log" ? "What's new" : anchor == "Master Rules" ? "Master Rules" : ["About", "Danger zone"].contains(anchor) ? "About" : "Shortcuts"
+            sub = anchor == "Update Log" ? "What's new" : anchor == "Master Rules" ? "Master Rules" : ["About", "Danger zone"].contains(anchor) ? "About" : "What's new"
         default: sub = nil
         }
         if let sub { UserDefaults.standard.set(sub, forKey: "sub." + page.rawValue) }
@@ -519,8 +521,8 @@ struct SettingsTab: View {
     var body: some View {
         VStack(spacing: 10) {
             let cur = Page.from(page)
-            // Eight tabs in two rows of four.
-            VStack(spacing: 4) { ForEach([Array(Page.allCases.prefix(4)), Array(Page.allCases.dropFirst(4))], id: \.first!) { row in
+            // Nine tabs in three rows of three, wide enough that no name is cut short.
+            VStack(spacing: 4) { ForEach([Array(Page.allCases.prefix(3)), Array(Page.allCases.dropFirst(3).prefix(3)), Array(Page.allCases.dropFirst(6))], id: \.first!) { row in
                 HStack(spacing: 4) {
                     ForEach(row, id: \.self) { g in
                         let on = g == cur && search.isEmpty
@@ -564,6 +566,7 @@ struct SettingsTab: View {
                 case .startup:
                     section("Startup", "power") { startupTab }
                     section("Permissions", "lock.shield.fill") { PermissionsList() }
+                case .shortcuts: section("Keyboard shortcuts", "command", reset: []) { commandsPage }
                 case .notifications: section("Which notifications show", "bell.badge.fill", reset: ["notifMode", "notifPick"]) { NotificationSettings() }
                 case .general: generalTab
                 }
@@ -662,9 +665,8 @@ struct SettingsTab: View {
     }
 
     @ViewBuilder var generalTab: some View {
-        SubTabs(Page.general.rawValue, ["Shortcuts", "What's new", "Master Rules", "About"]) { sub in
+        SubTabs(Page.general.rawValue, ["What's new", "Master Rules", "About"]) { sub in
         switch sub {
-        case "Shortcuts": section("Keyboard shortcuts", "command", reset: []) { commandsPage }
         case "What's new": section("What's new (Update Log)", "sparkles", reset: []) { UpdateLogPage() }
         case "Master Rules": section("Master Rules (always on)", "checkmark.shield.fill", reset: []) { MasterRulesPage() }
         default:

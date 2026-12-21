@@ -266,7 +266,7 @@ struct PanelView: View {
 
     /// A short reminder under the bar (only when you open it yourself, not on hover): the arrows change Space and wrap around.
     var spaceHint: some View {
-        SpaceHintBox { settingsPage = SettingsTab.Page.general.rawValue; state.page = .settings }
+        SpaceHintBox { settingsPage = SettingsTab.Page.shortcuts.rawValue; state.page = .settings }
     }
 
     @ViewBuilder var content: some View { Self.pageContent(state.page) }
