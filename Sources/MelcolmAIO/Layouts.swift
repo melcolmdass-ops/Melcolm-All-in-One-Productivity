@@ -35,6 +35,24 @@ struct WindowLayout: Identifiable {
     ]
     static let all = halves + thirds + corners + other
 
+    /// Saved custom width (whole percent, 10 to 100). Default 90.
+    static func customPercent(_ key: String) -> Int {
+        let v = Prefs.d.object(forKey: key) as? Int ?? 90
+        return min(100, max(10, v))
+    }
+    /// Finds a layout by id. "cleft" and "cright" are the custom snaps: X% of the width from the left or right edge.
+    static func find(_ id: String) -> WindowLayout? {
+        if id == "cleft" {
+            let p = customPercent("customLeftPct")
+            return WindowLayout(id: id, title: "Left \(p)%", x: 0, y: 0, w: CGFloat(p) / 100, h: 1)
+        }
+        if id == "cright" {
+            let p = customPercent("customRightPct")
+            return WindowLayout(id: id, title: "Right \(p)%", x: 1 - CGFloat(p) / 100, y: 0, w: CGFloat(p) / 100, h: 1)
+        }
+        return all.first { $0.id == id }
+    }
+
     /// A small picture of the layout for menus: the screen, with the window's spot filled in.
     var picture: NSImage {
         let size = NSSize(width: 30, height: 20)
