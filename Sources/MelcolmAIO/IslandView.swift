@@ -410,11 +410,11 @@ struct SettingsTab: View {
     enum Section: String, CaseIterable { case notifications = "Notifications", general = "General", commands = "Commands", bar = "Bar", display = "Display on bar", spaces = "Spaces", dragging = "Dragging", mouse = "Mouse", hover = "Hover bar", panel = "Pages", pageBar = "Page bar", utility = "Utility Bar", focus = "Focus Workflows", feedback = "Feedback & Pop-ups", colors = "Colors", look = "Display", rules = "Master Rules", updates = "Update Log" }
     /// Seven tabs; most split into sub-tabs, each a clearly named section.
     enum Page: String, CaseIterable {
-        case mainBar = "Pre-hover Bar", pages = "Pages", display = "Display & Colors", mouse = "Mouse & Pop-ups", dragging = "Dragging", startup = "Startup", permissions = "Permissions", notifications = "Notifications", general = "General"
+        case mainBar = "Pre-hover Bar", pages = "Pages", display = "Display & Colors", mouse = "Mouse & Pop-ups", dragging = "Dragging", startup = "Startup & Permissions", notifications = "Notifications", general = "General"
         var icon: String {
             switch self {
             case .mainBar: "menubar.rectangle"; case .pages: "square.grid.2x2.fill"; case .display: "paintpalette.fill"
-            case .mouse: "cursorarrow.rays"; case .dragging: "hand.draw.fill"; case .startup: "power"; case .permissions: "lock.shield.fill"; case .notifications: "bell.badge.fill"; case .general: "gearshape.fill"
+            case .mouse: "cursorarrow.rays"; case .dragging: "hand.draw.fill"; case .startup: "power"; case .notifications: "bell.badge.fill"; case .general: "gearshape.fill"
             }
         }
         /// The picture at the top of the tab, and what it says.
@@ -425,8 +425,7 @@ struct SettingsTab: View {
             case .display: (.colors, "How it all looks: colours, box style, the Space reminder, hints and the area names.")
             case .mouse: (.hover, "How the island reacts to the pointer, and every pop-up in one list.")
             case .dragging: (.dragging, "Hold a key and drag any window, snap it, or drop it on the bar.")
-            case .startup: (.general, "Open the app when you log in to your Mac.")
-            case .permissions: (.general, "Everything macOS has to allow for the app to work, and what to fix.")
+            case .startup: (.general, "Open the app at login, and everything macOS has to allow for it to work.")
             case .notifications: (.notifications, "Show exactly what System Settings allows, or pick the apps yourself.")
             case .general: (.general, "Keyboard shortcuts, what's new, master rules, reset and quit.")
             }
@@ -439,7 +438,7 @@ struct SettingsTab: View {
             case "Display on bar", "Colors", "Display", "Page bar", "Page Bar": return .display
             case "Pages", "Utility Bar", "Focus Workflows": return .pages
             case "Mouse", "Hover bar", "Feedback & Pop-ups": return .mouse
-            case "Start up", "Open at login": return .startup
+            case "Start up", "Open at login", "Permissions": return .startup
             default: return .general
             }
         }
@@ -467,9 +466,9 @@ struct SettingsTab: View {
         ("Snap circles and drop spots", .dragging, "drag.snap"), ("Split, triple and quad view", .dragging, "drag.snap"), ("Gaps between windows", .dragging, "drag.snap"),
         ("Drag apps on the bar", .dragging, "drag.bar"),
         ("Notifications: match System Settings", .notifications, "Which notifications show"), ("Notifications: choose which apps show", .notifications, "Which notifications show"),
-        ("Open at login", .startup, "Open at login"), ("Permissions: everything the app needs", .permissions, "Permissions"),
-        ("Accessibility permission", .permissions, "perm.ax"), ("Full Disk Access permission (notifications)", .permissions, "perm.fda"),
-        ("Screen Recording permission", .permissions, "perm.screen"), ("Chrome control permission (music)", .permissions, "perm.chrome"), ("Location permission (Wi-Fi names)", .permissions, "perm.loc"),
+        ("Open at login", .startup, "Open at login"), ("Permissions: everything the app needs", .startup, "Permissions"),
+        ("Accessibility permission", .startup, "perm.ax"), ("Full Disk Access permission (notifications)", .startup, "perm.fda"),
+        ("Screen Recording permission", .startup, "perm.screen"), ("Chrome control permission (music)", .startup, "perm.chrome"), ("Location permission (Wi-Fi names)", .startup, "perm.loc"),
         ("Keyboard shortcuts (commands)", .general, "Keyboard shortcuts"),
         ("Update Log: what's new", .general, "Update Log"), ("Master Rules", .general, "Master Rules"), ("Reset all settings", .general, "Danger zone"), ("Quit Melcolm", .general, "Danger zone"),
     ]
@@ -520,8 +519,8 @@ struct SettingsTab: View {
     var body: some View {
         VStack(spacing: 10) {
             let cur = Page.from(page)
-            // Nine tabs in three rows of three, so every name fits and switching is one click.
-            VStack(spacing: 4) { ForEach([Array(Page.allCases.prefix(3)), Array(Page.allCases.dropFirst(3).prefix(3)), Array(Page.allCases.dropFirst(6))], id: \.first!) { row in
+            // Eight tabs in two rows of four.
+            VStack(spacing: 4) { ForEach([Array(Page.allCases.prefix(4)), Array(Page.allCases.dropFirst(4))], id: \.first!) { row in
                 HStack(spacing: 4) {
                     ForEach(row, id: \.self) { g in
                         let on = g == cur && search.isEmpty
@@ -562,8 +561,9 @@ struct SettingsTab: View {
                     SubTabs(Page.dragging.rawValue, ["Hold & drag", "Snap", "On the bar"]) { sub in
                         section(sub, "hand.draw.fill") { DraggingSettings(part: sub) }
                     }
-                case .startup: section("Startup", "power") { startupTab }
-                case .permissions: section("Permissions", "lock.shield.fill") { PermissionsList() }
+                case .startup:
+                    section("Startup", "power") { startupTab }
+                    section("Permissions", "lock.shield.fill") { PermissionsList() }
                 case .notifications: section("Which notifications show", "bell.badge.fill", reset: ["notifMode", "notifPick"]) { NotificationSettings() }
                 case .general: generalTab
                 }
