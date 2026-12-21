@@ -183,7 +183,7 @@ struct PanelView: View {
         // A pop-up from the utility bar is open: a click anywhere on the page closes it.
         .overlay {
             if state.page == .home, !utilityOpen.isEmpty {
-                Color.black.opacity(0.001).contentShape(Rectangle()).onTapGesture { withAnimation(.easeOut(duration: 0.12)) { utilityOpen = "" } }
+                Color.black.opacity(0.001).contentShape(Rectangle()).onTapGesture { UtilityBar.show("") }
             }
         }
         if state.page == .home {
@@ -213,6 +213,7 @@ struct PanelView: View {
         .overlay(alignment: .bottomLeading) {
             if state.page == .home, let p = PanelPage(rawValue: utilityOpen), p != .keyboard {
                 UtilityPopup(page: p)
+                    .id(p.rawValue)        // switching to another pop-up replaces this one cleanly (no half-old layout)
                     .padding(.leading, 14)
                     .padding(.bottom, band.height + 6)
             }
@@ -417,8 +418,8 @@ struct DeviceList: View {
                         HStack(spacing: 10) {
                             Image(systemName: d.id == current ? "checkmark.circle.fill" : "circle")
                                 .foregroundStyle(d.id == current ? accent : .secondary)
-                            Text(d.name).lineLimit(1)
-                            Spacer()
+                            Text(d.name).lineLimit(1).truncationMode(.middle)
+                            Spacer(minLength: 0)
                         }
                         .font(.system(size: 13, weight: d.id == current ? .semibold : .regular)).padding(.vertical, compact ? 5 : 9).contentShape(Rectangle())
                     }.buttonStyle(.plain)
@@ -553,7 +554,7 @@ struct TimerPage: View {
 
 func sectionLabel(_ t: String) -> some View {
     Text(t.uppercased()).font(.system(size: 10, weight: .bold)).kerning(0.8).foregroundStyle(.white.opacity(0.45))
-        .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 2).padding(.top, 4)
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 4).padding(.top, 4)
 }
 
 /// The one divider used across the app: a single soft line.
@@ -928,7 +929,7 @@ struct UtilityBar: View {
                 .buttonStyle(PressStyle()).foregroundStyle(.white.opacity(0.9))
                 .help(block.on ? "Keyboard blocked: click to turn it off" : block.problem ?? "Block the keyboard (to clean it)")
               } else {
-                Button { open = open == p.rawValue ? "" : p.rawValue } label: {
+                Button { Self.toggle(p.rawValue) } label: {
                     HStack(spacing: 5) {
                         if p == .network {
                             // Wi-Fi and Bluetooth side by side: tap either one to open its tab.
@@ -954,6 +955,16 @@ struct UtilityBar: View {
         }
     }
 
+    /// Opens, closes or switches the pop-up on the FIRST click, every time. It reads the stored value (not a copy a view may
+    /// hold from before) and always animates, so closing then reopening, or clicking another button while one is open, never misses.
+    static func toggle(_ raw: String) {
+        let now = Prefs.d.string(forKey: "utilityOpen") ?? ""
+        withAnimation(.easeOut(duration: 0.14)) { Prefs.d.set(now == raw ? "" : raw, forKey: "utilityOpen") }
+    }
+    static func show(_ raw: String) {
+        withAnimation(.easeOut(duration: 0.14)) { Prefs.d.set(raw, forKey: "utilityOpen") }
+    }
+
     /// One half of the Wi-Fi & Bluetooth pill. Picks its tab, opens (or switches) the pop-up.
     func netHalf(_ tab: Int, _ symbol: String, _ on: Bool) -> some View {
         let shown = open == PanelPage.network.rawValue && net.tab == tab
@@ -963,7 +974,7 @@ struct UtilityBar: View {
             .background(Circle().fill(.white.opacity(shown ? 0.2 : 0)))
             .contentShape(Rectangle())
             .onTapGesture {
-                if shown { open = "" } else { withAnimation(.easeOut(duration: 0.15)) { net.tab = tab }; open = PanelPage.network.rawValue }
+                if shown { Self.toggle(PanelPage.network.rawValue) } else { net.tab = tab; Self.show(PanelPage.network.rawValue) }
             }
             .help(tab == 0 ? "Wi-Fi" : "Bluetooth")
     }
@@ -1023,7 +1034,7 @@ struct UtilityPopup: View {
         ScaledDown(scale: 0.9, width: 316) {
             PanelView.pageContent(page).environment(\.lightPage, true).environment(\.compactPage, true)
         }
-        .padding(.horizontal, 10).padding(.bottom, 10)
+        .padding(.horizontal, 12).padding(.bottom, 12)
     }
     var body: some View {
         // Never taller than the space above the utility bar; longer pages scroll.
@@ -1032,7 +1043,7 @@ struct UtilityPopup: View {
             HStack {
                 Text(page.title).font(.system(size: 14, weight: .heavy)).foregroundStyle(.white)
                 Spacer(minLength: 0)
-                Button { open = "" } label: {
+                Button { UtilityBar.show("") } label: {
                     Image(systemName: "xmark").font(.system(size: 9, weight: .heavy))
                         .frame(width: 20, height: 20).background(Circle().fill(.white.opacity(0.12))).contentShape(Circle())
                 }.buttonStyle(PressStyle()).foregroundStyle(.white.opacity(0.8)).help("Close")
@@ -1042,17 +1053,19 @@ struct UtilityPopup: View {
                 body0
                 // The bar is inset from the outline and is the thin see-through kind that fades away when not in use.
                 ScrollView(showsIndicators: true) { body0.background(OverlayScroller()) }
-                    .padding(.trailing, 8).padding(.bottom, 4)
+                    .padding(.trailing, 6).padding(.bottom, 8)
             }
             .frame(maxHeight: maxH)
         }
-        .frame(width: 316 * 0.9 + 20)
+        .frame(width: 316 * 0.9 + 24)
+        // Content is clipped to the rounded outline, so nothing ever pokes past (or under) the border.
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(white: 0.07))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(page.tint[0].opacity(0.8), lineWidth: 1.5))
             .shadow(color: .black.opacity(0.6), radius: 14, y: -4))
         .environment(\.controlActiveState, .key)
         .foregroundStyle(.white)
-        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
+        .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .bottom)))
     }
 }
 

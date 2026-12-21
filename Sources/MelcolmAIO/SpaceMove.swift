@@ -72,6 +72,9 @@ final class SpaceDragModel: ObservableObject {
     }
     /// Extra width the number cell opens to while a dragged app hovers it ("Desktop view" drop spot).
     static let desktopExtra: CGFloat = 40
+    static func display(of t: SpaceDrop) -> String { switch t { case .desktop(let d): d; case .slot(let d, _): d } }
+    /// True while the dragged app hovers a Space number.
+    var overNumber: Bool { if case .desktop? = target { return true }; return false }
     /// How much wider (or narrower) a display's box looks while an app is dragged in (or out of) it.
     func grow(_ g: DisplayGroup) -> CGFloat {
         guard dragging != nil else { return 0 }
@@ -112,10 +115,24 @@ final class SpaceDragModel: ObservableObject {
         }
         if let g = best?.g, let box = h("box-\(g.id)") {
             // Only the number itself (not the box around it) means "leave full screen onto this desktop".
-            if let n = h("num-\(g.id)"), p.x >= box.minX - 6, p.x <= n.maxX + 1 { t = .desktop(g.id) }
+            // Sticky edges (hysteresis): the pointer has to cross a boundary by a few points before the spot changes,
+            // so hovering right on a line never makes the highlight and the dragged icon blink between two spots.
+            let sticky: CGFloat = 9
+            var desktopEdge: CGFloat = .infinity
+            if let n = h("num-\(g.id)") { desktopEdge = n.maxX + 1 }
+            var edge = desktopEdge
+            if target == .desktop(g.id) { edge += sticky }
+            else if let cur = target, Self.display(of: cur) == g.id { edge -= sticky }
+            if desktopEdge.isFinite, p.x >= box.minX - 6, p.x <= edge { t = .desktop(g.id) }
             else {
                 let others = Layout.fullscreens(g).filter { $0.id != dragging }
-                let k = others.filter { s in (h("app-\(s.id)")?.midX ?? .infinity) < p.x }.count
+                let mids = others.map { h("app-\($0.id)")?.midX ?? .infinity }
+                var k = mids.filter { $0 < p.x }.count
+                if case .slot(let d, let cur)? = target, d == g.id {
+                    // Keep the current slot while the pointer is within a few points of a neighbour's centre.
+                    let lo = mids.filter { $0 < p.x - sticky }.count, hi = mids.filter { $0 < p.x + sticky }.count
+                    if cur >= lo, cur <= hi { k = cur }
+                }
                 t = .slot(g.id, k)
             }
         }

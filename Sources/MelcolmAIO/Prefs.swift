@@ -105,7 +105,7 @@ enum Layout {
     static func icon(forBar h: CGFloat) -> CGFloat {
         min(iconSize(Prefs.d.string(forKey: "islandSize") ?? "large"), max(14, h - 5))
     }
-    static let chipGap: CGFloat = 8
+    static let chipGap: CGFloat = 16   // room between display boxes: a dragged (and slightly enlarged) box never overlaps the next one
     static let cellPad: CGFloat = 5       // room around each icon for its glow outline
 
     static func desktops(_ g: DisplayGroup) -> [SpaceItem] { g.spaces.filter { !$0.isFullscreen } }

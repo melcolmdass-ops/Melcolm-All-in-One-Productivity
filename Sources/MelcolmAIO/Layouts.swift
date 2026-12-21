@@ -20,6 +20,8 @@ struct WindowLayout: Identifiable {
         WindowLayout(id: "t3", title: "Right third", x: 2 / 3, y: 0, w: 1 / 3, h: 1),
         WindowLayout(id: "tl2", title: "Left two thirds", x: 0, y: 0, w: 2 / 3, h: 1),
         WindowLayout(id: "tr2", title: "Right two thirds", x: 1 / 3, y: 0, w: 2 / 3, h: 1),
+        WindowLayout(id: "tl3q", title: "Left three-fourths", x: 0, y: 0, w: 0.75, h: 1),
+        WindowLayout(id: "tr3q", title: "Right three-fourths", x: 0.25, y: 0, w: 0.75, h: 1),
     ]
     static let corners = [
         WindowLayout(id: "tl", title: "Top left", x: 0, y: 0, w: 0.5, h: 0.5),
