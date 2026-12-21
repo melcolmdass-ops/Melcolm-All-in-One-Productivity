@@ -1264,28 +1264,37 @@ struct DragZonesCard: View {
 }
 
 /// A small whole-number box for a percentage. You can type, clear and retype freely;
-/// the number is kept between 10 and 100 only when you press Return or click away.
-struct PercentField: View {
+/// the number is kept between 10 and 100 only when you press Return or click away. (AppKit field: no @State, the command-line tools cannot build SwiftUI macros.)
+struct PercentField: NSViewRepresentable {
     @Binding var value: Int
-    @State private var text = ""
-    @FocusState private var focused: Bool
-    var body: some View {
-        TextField("", text: $text)
-            .textFieldStyle(.roundedBorder).multilineTextAlignment(.center).frame(width: 56)
-            .focused($focused)
-            .onAppear { text = String(value) }
-            .onChange(of: text) { _, t in
-                let digits = String(t.filter(\.isNumber).prefix(3))
-                if digits != t { text = digits }
-            }
-            .onSubmit { commit() }
-            .onChange(of: focused) { _, f in if !f { commit() } }
-            .onChange(of: value) { _, v in if !focused { text = String(v) } }
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    func makeNSView(context: Context) -> NSTextField {
+        let f = NSTextField(string: String(value))
+        f.alignment = .center; f.bezelStyle = .roundedBezel; f.isBezeled = true
+        f.focusRingType = .none
+        f.delegate = context.coordinator
+        f.widthAnchor.constraint(equalToConstant: 56).isActive = true
+        return f
     }
-    private func commit() {
-        let v = min(100, max(10, Int(text) ?? value))
-        value = v
-        text = String(v)
+    func updateNSView(_ f: NSTextField, context: Context) {
+        context.coordinator.parent = self
+        // Don't touch the box while you're typing in it.
+        if f.currentEditor() == nil, f.stringValue != String(value) { f.stringValue = String(value) }
+    }
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        var parent: PercentField
+        init(_ p: PercentField) { parent = p }
+        func controlTextDidChange(_ n: Notification) {
+            guard let f = n.object as? NSTextField else { return }
+            let digits = String(f.stringValue.filter(\.isNumber).prefix(3))
+            if digits != f.stringValue { f.stringValue = digits }
+        }
+        func controlTextDidEndEditing(_ n: Notification) {
+            guard let f = n.object as? NSTextField else { return }
+            let v = min(100, max(10, Int(f.stringValue) ?? parent.value))
+            parent.value = v
+            f.stringValue = String(v)
+        }
     }
 }
 
