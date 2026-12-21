@@ -65,14 +65,14 @@ enum Prefs {
     /// Settings that only remember where you are in the app (which tab is open, which spot is picked).
     /// Changing them never needs the bar re-measured or the hotkeys re-registered.
     static let viewOnly: Set<String> = ["settingsPage", "settingsSearch", "aboutOpen", "confirmReset", "zoneSelected", "notchHover", "draftShortcutName", "draftShortcutTarget",
-                                        "utilityOpen", "showSpaceHint", "labelMain", "labelPageBar", "labelUtility", "pageTabs", "colRev"]
+                                        "utilityOpen", "advancedOpen", "showSpaceHint", "labelMain", "labelPageBar", "labelUtility", "pageTabs", "colRev"]
     private static var lastSeen: [String: NSDictionary] = [:]
     /// True when a setting other than the view-only ones changed since the last call with this `tag`.
     /// Opening a Settings tab used to re-measure the bar and re-register every hotkey; that was the lag.
     static func changed(_ tag: String) -> Bool {
         var dict = d.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "com.melcolm.allinone") ?? [:]
         for k in viewOnly { dict.removeValue(forKey: k) }
-        for k in dict.keys where k.hasPrefix("hint") { dict.removeValue(forKey: k) }   // hint ticks and look counts
+        for k in dict.keys where k.hasPrefix("hint") || k.hasPrefix("sub.") { dict.removeValue(forKey: k) }   // hint ticks and look counts
         let now = dict as NSDictionary
         defer { lastSeen[tag] = now }
         return lastSeen[tag].map { !$0.isEqual(now) } ?? true

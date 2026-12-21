@@ -418,89 +418,89 @@ struct SettingsTab: View {
     enum Section: String, CaseIterable { case notifications = "Notifications", general = "General", commands = "Commands", bar = "Bar", display = "Display on bar", spaces = "Spaces", dragging = "Dragging", mouse = "Mouse", hover = "Hover bar", panel = "Pages", pageBar = "Page bar", utility = "Utility Bar", focus = "Focus Workflows", feedback = "Feedback & Pop-ups", colors = "Colors", look = "Display", rules = "Master Rules", updates = "Update Log" }
     /// Seven tabs; most split into sub-tabs, each a clearly named section.
     enum Page: String, CaseIterable {
-        case mainBar = "Pre-hover Bar", pages = "Pages", display = "Display & Colors", mouse = "Mouse & Pop-ups", dragging = "Dragging", startup = "Startup & Permissions", shortcuts = "Keyboard Shortcuts", notifications = "Notifications", general = "General"
+        case basics = "Basics", homeBar = "Home Bar", pages = "Pages", look = "Look", behavior = "Behavior", shortcuts = "Shortcuts", system = "System"
         var icon: String {
             switch self {
-            case .mainBar: "menubar.rectangle"; case .pages: "square.grid.2x2.fill"; case .display: "paintpalette.fill"
-            case .mouse: "cursorarrow.rays"; case .dragging: "hand.draw.fill"; case .startup: "power"; case .shortcuts: "command"; case .notifications: "bell.badge.fill"; case .general: "gearshape.fill"
+            case .basics: "star.fill"; case .homeBar: "menubar.rectangle"; case .pages: "square.grid.2x2.fill"; case .look: "paintpalette.fill"
+            case .behavior: "cursorarrow.rays"; case .shortcuts: "command"; case .system: "gearshape.fill"
             }
         }
         /// The picture at the top of the tab, and what it says.
         var picture: (Section, String) {
             switch self {
-            case .mainBar: (.spaces, "The bar you see before you hover: its size, displays, Spaces and what shows beside the arrow.")
+            case .basics: (.bar, "The few settings most people change. Everything else is in the other tabs.")
+            case .homeBar: (.spaces, "The bar you see before you hover: its size, displays, Spaces and what shows beside the arrow.")
             case .pages: (.panel, "Every page in one table: on Home, in Quick view, as a tab, on the utility bar.")
-            case .display: (.colors, "How it all looks: colours, box style, the Space reminder, hints and the area names.")
-            case .mouse: (.hover, "How the island reacts to the pointer, and every pop-up in one list.")
-            case .dragging: (.dragging, "Hold a key and drag any window, snap it, or drop it on the bar.")
-            case .startup: (.general, "Open the app at login, and everything macOS has to allow for it to work.")
+            case .look: (.colors, "How it all looks: colours, box style, the Space reminder, hints and the area names.")
+            case .behavior: (.hover, "What happens when you hover, click, drag or get a pop-up.")
             case .shortcuts: (.commands, "Every keyboard shortcut in one place: change a key or turn one off.")
-            case .notifications: (.notifications, "Show exactly what System Settings allows, or pick the apps yourself.")
-            case .general: (.general, "What's new, master rules, reset and quit.")
+            case .system: (.general, "Open at login, what macOS has to allow, notifications, what's new, reset and quit.")
             }
         }
         /// Old saved names (and `-settingsPage` test values) still land on the right tab.
         static func from(_ raw: String) -> Page {
             if let p = Page(rawValue: raw) { return p }
             switch raw {
-            case "Main Bar", "Bar", "Spaces": return .mainBar
-            case "Display on bar", "Colors", "Display", "Page bar", "Page Bar": return .display
-            case "Pages", "Utility Bar", "Focus Workflows": return .pages
-            case "Mouse", "Hover bar", "Feedback & Pop-ups": return .mouse
-            case "Start up", "Open at login", "Permissions": return .startup
-            case "Commands", "Shortcuts", "Keyboard Shortcuts": return .shortcuts
-            default: return .general
+            case "Pre-hover Bar", "Main Bar", "Bar", "Spaces": return .homeBar
+            case "Display & Colors", "Display on bar", "Colors", "Display", "Page bar", "Page Bar": return .look
+            case "Utility Bar", "Focus Workflows": return .pages
+            case "Mouse & Pop-ups", "Mouse", "Hover bar", "Feedback & Pop-ups", "Dragging": return .behavior
+            case "Startup & Permissions", "Start up", "Open at login", "Permissions", "Notifications", "General": return .system
+            case "Commands", "Keyboard Shortcuts": return .shortcuts
+            default: return .basics
             }
         }
     }
     /// What the search box can find: a few words and the tab it's on.
     static let searchIndex: [(String, Page, String)] = [
-        ("Show on every display", .mainBar, "Show on every display"), ("Height of the bar", .mainBar, "Height"), ("Icon size", .mainBar, "Icon size"),
-        ("Space on screen: glow or box", .mainBar, "Space on screen"), ("Classic switching (slower, with animation)", .mainBar, "Classic switching (slower, with animation)"),
-        ("Display numbers or dots", .mainBar, "Show display numbers (off = dots)"), ("App icons or plain boxes", .mainBar, "Show app icons (off = plain boxes)"),
-        ("Other full-screen apps bright or dimmed", .mainBar, "Other full-screen apps"), ("Clicking an app icon", .mainBar, "Clicking an app icon"),
-        ("Beside the arrow: timer, song or time", .mainBar, "Beside the arrow"),
-        ("Colours of the bar: outlines, boxes, highlights", .display, "Colours"), ("Box style: outlined, soft, minimal", .display, "Box style"),
-        ("Hints and small print: show or hide each hint", .display, "Hints and small print"), ("Fewer words on screen", .display, "Hints and small print"),
+        ("Show on every display", .homeBar, "Show on every display"), ("Height of the bar", .homeBar, "Height"), ("Icon size", .homeBar, "Icon size"),
+        ("Space on screen: glow or box", .homeBar, "Space on screen"), ("Classic switching (slower, with animation)", .homeBar, "Classic switching (slower, with animation)"),
+        ("Display numbers or dots", .homeBar, "Show display numbers (off = dots)"), ("App icons or plain boxes", .homeBar, "Show app icons (off = plain boxes)"),
+        ("Other full-screen apps bright or dimmed", .homeBar, "Other full-screen apps"), ("Clicking an app icon", .homeBar, "Clicking an app icon"),
+        ("Beside the arrow: timer, song or time", .homeBar, "Beside the arrow"),
+        ("Colours of the bar: outlines, boxes, highlights", .look, "Colours"), ("Box style: outlined, soft, minimal", .look, "Box style"),
+        ("Appearance: always dark or follow macOS", .look, "Appearance"), ("Reduce motion (no page sliding)", .look, "Reduce motion (no page sliding)"),
+        ("Hints and small print: show or hide each hint", .look, "Hints and small print"), ("Fewer words on screen", .look, "Hints and small print"),
         ("Home tiles: show or hide a page", .pages, "Every page"), ("Quick view on Home", .pages, "Every page"), ("Page bar tabs: Notifications, Connections, Focus", .pages, "Every page"),
         ("Utility bar chips: sound, Wi-Fi, battery, keys", .pages, "Every page"), ("Order of pages (drag)", .pages, "Every page"),
-        ("Space reminder (arrow keys switch Space)", .display, "Space reminder"), ("Area names: main bar, page bar, utility bar", .display, "Area names"),
-        ("Open the whole panel on hover", .mouse, "Open the whole panel on hover"),
-        ("Scroll to change Space", .mouse, "Scroll on the island to change Space"), ("Close when clicking elsewhere", .mouse, "Close when clicking elsewhere"),
-        ("Hover bar: smart, summary, volume, shortcuts, music", .mouse, "Hover bar"), ("Hover bar shortcuts (your apps and links)", .mouse, "Hover bar"),
-        ("Pop-ups: new song", .mouse, "A new song starts"), ("Pop-ups: sound output (AirPods, speakers)", .mouse, "Sound moves to AirPods or speakers"),
-        ("Pop-ups: timer ends", .mouse, "The timer ends"), ("Pop-ups: charger", .mouse, "Charger plugged in or out"), ("Pop-ups: low battery", .mouse, "Battery gets low (20%, 10%)"),
-        ("Pop-ups: Focus mode", .mouse, "A Focus mode starts or ends"), ("Pop-ups: Space switch", .mouse, "You switch Space (shows which)"),
-        ("Pop-up: focus workflow completed", .mouse, "Pop-ups"), ("Pop-up: key pressed while keyboard is blocked", .mouse, "Pop-ups"),
-        ("Hold a key and drag any window", .dragging, "drag.hold"), ("Key to hold: Option, Shift, Control, Command", .dragging, "drag.hold"),
-        ("Snap circles and drop spots", .dragging, "drag.snap"), ("Split, triple and quad view", .dragging, "drag.snap"), ("Gaps between windows", .dragging, "drag.snap"),
-        ("Drag apps on the bar", .dragging, "drag.bar"),
-        ("Notifications: match System Settings", .notifications, "Which notifications show"), ("Notifications: choose which apps show", .notifications, "Which notifications show"),
-        ("Open at login", .startup, "Open at login"), ("Permissions: everything the app needs", .startup, "Permissions"),
-        ("Accessibility permission", .startup, "perm.ax"), ("Full Disk Access permission (notifications)", .startup, "perm.fda"),
-        ("Screen Recording permission", .startup, "perm.screen"), ("Chrome control permission (music)", .startup, "perm.chrome"), ("Location permission (Wi-Fi names)", .startup, "perm.loc"),
+        ("Space reminder (arrow keys switch Space)", .look, "Space reminder"), ("Area names: main bar, page bar, utility bar", .look, "Area names"),
+        ("On hover: nothing, hover bar or whole panel", .behavior, "On hover"), ("Open the whole panel on hover", .behavior, "On hover"),
+        ("Scroll to change Space", .behavior, "Scroll on the island to change Space"), ("Close when clicking elsewhere", .behavior, "Close when clicking elsewhere"),
+        ("Hover bar: smart, summary, volume, shortcuts, music", .behavior, "Hover bar"), ("Hover bar shortcuts (your apps and links)", .behavior, "Hover bar"),
+        ("Pop-ups: new song", .behavior, "A new song starts"), ("Pop-ups: sound output (AirPods, speakers)", .behavior, "Sound moves to AirPods or speakers"),
+        ("Pop-ups: timer ends", .behavior, "The timer ends"), ("Pop-ups: charger", .behavior, "Charger plugged in or out"), ("Pop-ups: low battery", .behavior, "Battery gets low (20%, 10%)"),
+        ("Pop-ups: Focus mode", .behavior, "A Focus mode starts or ends"), ("Pop-ups: Space switch", .behavior, "You switch Space (shows which)"),
+        ("Pop-up: focus workflow completed", .behavior, "Pop-ups"), ("Pop-up: key pressed while keyboard is blocked", .behavior, "Pop-ups"),
+        ("Hold a key and drag any window", .behavior, "drag.hold"), ("Key to hold: Option, Shift, Control, Command", .behavior, "drag.hold"),
+        ("Snap circles and drop spots", .behavior, "drag.snap"), ("Split, triple and quad view", .behavior, "drag.snap"), ("Gaps between windows", .behavior, "drag.snap"),
+        ("Drag apps on the bar", .behavior, "drag.bar"),
+        ("Notifications: match System Settings", .system, "Which notifications show"), ("Notifications: choose which apps show", .system, "Which notifications show"),
+        ("Open at login", .system, "Open at login"), ("Permissions: everything the app needs", .system, "Permissions"),
+        ("Accessibility permission", .system, "perm.ax"), ("Full Disk Access permission (notifications)", .system, "perm.fda"),
+        ("Screen Recording permission", .system, "perm.screen"), ("Chrome control permission (music)", .system, "perm.chrome"), ("Location permission (Wi-Fi names)", .system, "perm.loc"),
         ("Keyboard shortcuts (commands)", .shortcuts, "Keyboard shortcuts"),
-        ("Update Log: what's new", .general, "Update Log"), ("Master Rules", .general, "Master Rules"), ("Reset all settings", .general, "Danger zone"), ("Quit Melcolm", .general, "Danger zone"),
+        ("Update Log: what's new", .system, "Update Log"), ("Master Rules", .system, "Master Rules"), ("Reset all settings", .system, "Danger zone"), ("Quit Melcolm", .system, "Danger zone"),
     ]
     /// Which sub-tab holds a searchable setting, so a search jump opens the right one.
     static func selectSub(_ page: Page, _ anchor: String) {
         let sub: String?
         switch page {
-        case .mainBar:
-            sub = ["Show on every display", "Height", "Icon size"].contains(anchor) ? "Size" : anchor == "Beside the arrow" ? "Beside arrow" : "Spaces"
-        case .display:
-            sub = anchor == "Colours" ? "Colours" : ["Box style", "Space reminder"].contains(anchor) ? "Look" : "Words"
-        case .mouse:
-            sub = anchor == "Hover bar" ? "Hover bar" : ["Open the whole panel on hover", "Scroll on the island to change Space", "Close when clicking elsewhere"].contains(anchor) ? "Mouse" : "Pop-ups"
-        case .dragging:
-            sub = anchor == "drag.snap" ? "Snap" : anchor == "drag.bar" ? "On the bar" : "Hold & drag"
-        case .general:
-            sub = anchor == "Update Log" ? "What's new" : anchor == "Master Rules" ? "Master Rules" : ["About", "Danger zone"].contains(anchor) ? "About" : "What's new"
+        case .homeBar:
+            sub = nil
+            if anchor.hasPrefix("Classic switching") { Prefs.d.set(true, forKey: "advancedOpen") }
+        case .look:
+            sub = anchor == "Colours" ? "Colours" : ["Box style", "Space reminder", "Appearance", "Reduce motion (no page sliding)"].contains(anchor) ? "Look" : "Words"
+        case .behavior:
+            sub = anchor.hasPrefix("drag.") ? "Dragging"
+                : ["Hover bar", "On hover", "Scroll on the island to change Space", "Close when clicking elsewhere"].contains(anchor) ? "Mouse" : "Pop-ups"
+        case .system:
+            sub = anchor == "Open at login" || anchor == "Permissions" || anchor.hasPrefix("perm.") ? "Access"
+                : anchor == "Which notifications show" ? "Notifications" : anchor == "Update Log" ? "What's new" : "About"
         default: sub = nil
         }
         if let sub { UserDefaults.standard.set(sub, forKey: "sub." + page.rawValue) }
     }
-    @AppStorage("settingsPage") var page = Page.mainBar.rawValue
+    @AppStorage("settingsPage") var page = Page.basics.rawValue
     @AppStorage("settingsSearch") var search = ""
     @AppStorage("aboutOpen") var aboutOpen = ""
     @AppStorage("confirmReset") var confirmReset = false
@@ -529,20 +529,20 @@ struct SettingsTab: View {
     var body: some View {
         VStack(spacing: 10) {
             let cur = Page.from(page)
-            // Nine tabs in three rows of three, wide enough that no name is cut short.
-            VStack(spacing: 4) { ForEach([Array(Page.allCases.prefix(3)), Array(Page.allCases.dropFirst(3).prefix(3)), Array(Page.allCases.dropFirst(6))], id: \.first!) { row in
-                HStack(spacing: 4) {
+            // Seven big tiles (icon over name) in two rows, wide enough that no name is cut short.
+            VStack(spacing: 6) { ForEach([Array(Page.allCases.prefix(4)), Array(Page.allCases.dropFirst(4))], id: \.first!) { row in
+                HStack(spacing: 6) {
                     ForEach(row, id: \.self) { g in
                         let on = g == cur && search.isEmpty
                         Button { page = g.rawValue; search = "" } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: g.icon).font(.system(size: 10, weight: .bold))
-                                Text(g.rawValue).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                            VStack(spacing: 3) {
+                                Image(systemName: g.icon).font(.system(size: 17, weight: .bold))
+                                Text(g.rawValue).font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
                             }
                             .foregroundStyle(on ? .white : .white.opacity(0.7))
-                            .padding(.horizontal, 6).frame(maxWidth: .infinity).frame(height: 26)
-                            .background(Capsule().fill(on ? AnyShapeStyle(accent) : AnyShapeStyle(Color(white: 0.15))))
-                            .contentShape(Capsule())
+                            .padding(.horizontal, 4).frame(maxWidth: .infinity).frame(height: 52)
+                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? AnyShapeStyle(accent) : AnyShapeStyle(Color(white: 0.15))))
+                            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }.buttonStyle(PressStyle()).help(g.rawValue)
                     }
                 }
@@ -563,20 +563,13 @@ struct SettingsTab: View {
             } else {
                 HintGate(.pictures) { SettingsVisual(page: cur.picture.0, titleOverride: cur.rawValue, captionOverride: cur.picture.1) }
                 switch cur {
-                case .mainBar: mainBarTab
+                case .basics: basicsTab
+                case .homeBar: homeBarTab
                 case .pages: pagesTab
-                case .display: displayTab
-                case .mouse: mouseTab
-                case .dragging:
-                    SubTabs(Page.dragging.rawValue, ["Hold & drag", "Snap", "On the bar"]) { sub in
-                        section(sub, "hand.draw.fill") { DraggingSettings(part: sub) }
-                    }
-                case .startup:
-                    section("Startup", "power") { startupTab }
-                    section("Permissions", "lock.shield.fill") { PermissionsList() }
+                case .look: lookTab
+                case .behavior: behaviorTab
                 case .shortcuts: section("Keyboard shortcuts", "command", reset: []) { commandsPage }
-                case .notifications: section("Which notifications show", "bell.badge.fill", reset: ["notifMode", "notifPick"]) { NotificationSettings() }
-                case .general: generalTab
+                case .system: systemTab
                 }
             }
             Text("Melcolm All-in-One Productivity · v2.70").font(.system(size: 10)).foregroundStyle(.tertiary)
@@ -628,24 +621,70 @@ struct SettingsTab: View {
 
     // MARK: the seven tabs
 
-    @ViewBuilder var mainBarTab: some View {
-        SubTabs(Page.mainBar.rawValue, ["Size", "Spaces", "Beside arrow"]) { sub in
-            switch sub {
-            case "Size": section("Size and displays", "arrow.up.left.and.arrow.down.right", reset: ["islandSize", "heightMode", "customHeight", "allDisplays"]) { bar }
-            case "Spaces": section("Spaces", "square.stack.3d.up.fill", reset: ["indicatorStyle", "showNumbers", "showAppIcons", "dimOthers", "iconClick", "classicSwitching"]) { spacesPage }
-            default: section("Beside the arrow", "chevron.up.circle.fill") { displayPage }
-            }
+    @AppStorage("advancedOpen") var advancedOpen = false
+
+    /// A quiet "Advanced" row that opens the rarely used options under it.
+    @ViewBuilder func advanced<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        Button { advancedOpen.toggle() } label: {
+            HStack {
+                Text("Advanced").font(.system(size: 11.5, weight: .semibold))
+                Spacer()
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).rotationEffect(.degrees(advancedOpen ? 90 : 0))
+            }.foregroundStyle(.secondary).frame(minHeight: 28).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+        if advancedOpen { content() }
+    }
+
+    /// One choice for what hovering does. It sets the two old switches, so nothing saved is lost.
+    var hoverChoice: Binding<String> {
+        Binding(get: { hoverOpen ? "panel" : hoverPeek ? "bar" : "off" },
+                set: { v in hoverOpen = v == "panel"; if v != "panel" { hoverPeek = v == "bar" } })
+    }
+    @ViewBuilder var hoverChoiceRow: some View {
+        row("On hover") {
+            Picker("", selection: hoverChoice) { Text("Nothing").tag("off"); Text("Hover bar").tag("bar"); Text("Whole panel").tag("panel") }
+                .pickerStyle(.segmented).labelsHidden().frame(width: 200)
         }
     }
 
+    /// The few settings most people change. Everything here is the same switch as in its own tab.
+    @ViewBuilder var basicsTab: some View {
+        section("Most used", "star.fill", reset: ["allDisplays", "islandSize", "hoverToOpen", "hoverPeek", "liveActivities"]) {
+            row("Show on every display") { Toggle("", isOn: $allDisplays).labelsHidden() }
+            row("Icon size") {
+                Picker("", selection: $size) { Text("Small").tag("small"); Text("Medium").tag("medium"); Text("Large").tag("large") }
+                    .pickerStyle(.segmented).labelsHidden().frame(width: 200)
+            }
+            hoverChoiceRow
+            row("Pop-ups under the bar") { Toggle("", isOn: $live).labelsHidden() }
+            row("Open at login") { Toggle("", isOn: Binding(get: { LaunchAtLogin.isOn }, set: { LaunchAtLogin.set($0) })).labelsHidden() }
+        }
+        section("Looking for more?", "magnifyingglass") {
+            Text("Use the tiles above, or type in the search box. Colours are in Look. Pop-ups and dragging are in Behavior. Permissions are in System.")
+                .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder var homeBarTab: some View {
+        section("Size and displays", "arrow.up.left.and.arrow.down.right", reset: ["islandSize", "heightMode", "customHeight", "allDisplays"]) { bar }
+        section("Spaces", "square.stack.3d.up.fill", reset: ["indicatorStyle", "showNumbers", "showAppIcons", "dimOthers", "iconClick", "classicSwitching"]) { spacesPage }
+        section("Beside the arrow", "chevron.up.circle.fill") { displayPage }
+    }
+
     /// Everything about how it looks, in one place.
-    @ViewBuilder var displayTab: some View {
-        SubTabs(Page.display.rawValue, ["Colours", "Look", "Words"]) { sub in
+    @ViewBuilder var lookTab: some View {
+        SubTabs(Page.look.rawValue, ["Colours", "Look", "Words"]) { sub in
             switch sub {
             case "Colours": section("Colours", "paintpalette.fill") { ColorsPage() }
             case "Look":
                 section("Box style", "square.on.square", reset: ["boxStyle"]) { DisplayLookPage(part: "box") }
                 section("Space reminder", "arrow.left.arrow.right", reset: ["showSpaceHint"]) { DisplayLookPage(part: "hint") }
+                section("Appearance", "circle.lefthalf.filled", reset: ["reduceMotion", "appearance"]) {
+                    row("Appearance") {
+                        Picker("", selection: $appearancePref) { Text("Always dark").tag("dark"); Text("Follow macOS").tag("system") }.labelsHidden().frame(width: 160)
+                    }
+                    row("Reduce motion (no page sliding)") { Toggle("", isOn: $reduceMotionPref).labelsHidden() }
+                }
             default:
                 section("Hints and small print", "text.bubble.fill", reset: ["showSpaceHint", "hint.artwork", "hint.links", "hint.pictures", "hintsAutoHide"]) { HintSettings() }
                 section("Area names", "textformat", reset: ["labelMain", "labelPageBar", "labelUtility"]) { DisplayLookPage(part: "names") }
@@ -657,27 +696,38 @@ struct SettingsTab: View {
         section("Every page", "square.grid.2x2.fill", reset: ["hiddenTiles", "homePinned", "pageTabs", "utilityItems", "pageOrder"]) { pagesTable }
     }
 
-    @ViewBuilder var mouseTab: some View {
-        SubTabs(Page.mouse.rawValue, ["Mouse", "Hover bar", "Pop-ups"]) { sub in
+    /// Mouse, hover, pop-ups and dragging: everything that happens when you act or something happens to you.
+    @ViewBuilder var behaviorTab: some View {
+        SubTabs(Page.behavior.rawValue, ["Mouse", "Pop-ups", "Dragging"]) { sub in
             switch sub {
-            case "Mouse": section("Mouse", "cursorarrow", reset: ["hoverToOpen", "scrollSwitches", "closeOnClickOutside", "reduceMotion", "appearance"]) { mouse }
-            case "Hover bar": section("Hover bar", "rectangle.bottomhalf.inset.filled", reset: ["hoverPeek", "hoverBarMode", "pinnedPlayers"]) { hoverPage }
-            default:
+            case "Mouse":
+                section("Hover bar", "rectangle.bottomhalf.inset.filled", reset: ["hoverToOpen", "hoverPeek", "hoverBarMode", "pinnedPlayers"]) { hoverPage }
+                section("Mouse", "cursorarrow", reset: ["scrollSwitches", "closeOnClickOutside"]) { mouse }
+            case "Pop-ups":
                 section("Pop-ups", "bubble.left.fill", reset: ["liveActivities", "popSong", "popOutput", "popTimer", "popCharge", "popBattery", "popFocus", "popSpace", "focusDonePopup", "keyBlockPopup"]) {
                     popupsPage
                     Hairline().padding(.vertical, 4)
                     FeedbackPage()
                 }
+            default:
+                section("Hold & drag", "hand.draw.fill") { DraggingSettings(part: "Hold & drag") }
+                section("Snap", "rectangle.split.2x2.fill") { DraggingSettings(part: "Snap") }
+                section("On the bar", "menubar.rectangle") { DraggingSettings(part: "On the bar") }
             }
         }
     }
 
-    @ViewBuilder var generalTab: some View {
-        SubTabs(Page.general.rawValue, ["What's new", "Master Rules", "About"]) { sub in
+    /// Startup, permissions, notifications, what's new, rules, reset and quit.
+    @ViewBuilder var systemTab: some View {
+        SubTabs(Page.system.rawValue, ["Access", "Notifications", "What's new", "About"]) { sub in
         switch sub {
+        case "Access":
+            section("Startup", "power") { startupTab }
+            section("Permissions", "lock.shield.fill") { PermissionsList() }
+        case "Notifications": section("Which notifications show", "bell.badge.fill", reset: ["notifMode", "notifPick"]) { NotificationSettings() }
         case "What's new": section("What's new (Update Log)", "sparkles", reset: []) { UpdateLogPage() }
-        case "Master Rules": section("Master Rules (always on)", "checkmark.shield.fill", reset: []) { MasterRulesPage() }
         default:
+        section("Master Rules (always on)", "checkmark.shield.fill", reset: []) { MasterRulesPage() }
         section("About", "info.circle.fill") {
             row("Version") { Text("v2.70").foregroundStyle(.secondary) }
         }
@@ -829,14 +879,6 @@ struct SettingsTab: View {
             Picker("", selection: $style) { Text("Glow").tag("glow"); Text("Box").tag("box") }
                 .pickerStyle(.segmented).labelsHidden().frame(width: 140)
         }
-        row("Classic switching (slower, with animation)") { Toggle("", isOn: $classic).labelsHidden() }
-        if !classic && !FastSwitch.available {
-            HStack(alignment: .top, spacing: 8) {
-                Text("Fast switching needs a trackpad Space swipe turned on, so classic switching is being used for now.")
-                    .font(.system(size: 10.5)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-                LinkButton("Trackpad…") { SystemModel.open("com.apple.Trackpad-Settings.extension") }
-            }
-        }
         row("Show display numbers (off = dots)") { Toggle("", isOn: $showNumbers).labelsHidden() }
         row("Show app icons (off = plain boxes)") { Toggle("", isOn: $showIcons).labelsHidden() }
         row("Other full-screen apps") {
@@ -847,16 +889,21 @@ struct SettingsTab: View {
             Picker("", selection: $iconClick) { Text("Opens the app").tag("app"); Text("Goes to Space").tag("space") }
                 .pickerStyle(.segmented).labelsHidden().frame(width: 200)
         }
+        advanced {
+            row("Classic switching (slower, with animation)") { Toggle("", isOn: $classic).labelsHidden() }
+            if !classic && !FastSwitch.available {
+                HStack(alignment: .top, spacing: 8) {
+                    Text("Fast switching needs a trackpad Space swipe turned on, so classic switching is being used for now.")
+                        .font(.system(size: 10.5)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                    LinkButton("Trackpad…") { SystemModel.open("com.apple.Trackpad-Settings.extension") }
+                }
+            }
+        }
     }
 
     @ViewBuilder var mouse: some View {
-        row("Open the whole panel on hover") { Toggle("", isOn: $hoverOpen).labelsHidden() }
         row("Scroll on the island to change Space") { Toggle("", isOn: $scrollSwitch).labelsHidden() }
         row("Close when clicking elsewhere") { Toggle("", isOn: $closeOutside).labelsHidden() }
-        row("Appearance") {
-            Picker("", selection: $appearancePref) { Text("Always dark").tag("dark"); Text("Follow macOS").tag("system") }.labelsHidden().frame(width: 160)
-        }
-        row("Reduce motion (no page sliding)") { Toggle("", isOn: $reduceMotionPref).labelsHidden() }
     }
 
     @AppStorage("reduceMotion") var reduceMotionPref = false
@@ -875,11 +922,11 @@ struct SettingsTab: View {
     @AppStorage("draftShortcutTarget") var newTarget = ""
 
     @ViewBuilder var hoverPage: some View {
-        row("Show the hover bar when resting on the island") { Toggle("", isOn: $hoverPeek).labelsHidden() }
-        if hoverOpen {
-            Text("“Open the whole panel on hover” is on (Mouse), so the panel opens instead.")
-                .font(.system(size: 10.5)).foregroundStyle(.orange)
-        }
+        hoverChoiceRow
+        if !hoverOpen && hoverPeek { hoverBarOptions }
+    }
+
+    @ViewBuilder var hoverBarOptions: some View {
         row("Shows") {
             Picker("", selection: $hoverMode) {
                 Text("Smart").tag("smart"); Divider()
@@ -917,11 +964,14 @@ struct SettingsTab: View {
     @ViewBuilder var popupsPage: some View {
         row("Pop-ups under the bar") { Toggle("", isOn: $live).labelsHidden() }
         Group {
+            sectionLabel("Music and sound")
             row("A new song starts") { Toggle("", isOn: $popSong).labelsHidden() }
             row("Sound moves to AirPods or speakers") { Toggle("", isOn: $popOutput).labelsHidden() }
+            sectionLabel("Power and timers")
             row("The timer ends") { Toggle("", isOn: $popTimer).labelsHidden() }
             row("Charger plugged in or out") { Toggle("", isOn: $popCharge).labelsHidden() }
             row("Battery gets low (20%, 10%)") { Toggle("", isOn: $popBattery).labelsHidden() }
+            sectionLabel("Focus and Spaces")
             row("A Focus mode starts or ends") { Toggle("", isOn: $popFocus).labelsHidden() }
             row("You switch Space (shows which)") { Toggle("", isOn: $popSpace).labelsHidden() }
         }.disabled(!live).opacity(live ? 1 : 0.45)
