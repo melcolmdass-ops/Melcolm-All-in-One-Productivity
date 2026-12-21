@@ -184,7 +184,7 @@ enum SpaceMover {
 
     // MARK: reading Spaces
 
-    private static func raw() -> [NSDictionary] { (moveDisplaySpaces(moveConn())?.takeRetainedValue() as? [NSDictionary]) ?? [] }
+    static func raw() -> [NSDictionary] { (moveDisplaySpaces(moveConn())?.takeRetainedValue() as? [NSDictionary]) ?? [] }
 
     /// Two apps side by side (Split View) share one Space. Those are never moved or re-entered.
     static func isSplit(_ s: NSDictionary) -> Bool {
