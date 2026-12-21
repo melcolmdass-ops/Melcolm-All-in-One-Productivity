@@ -210,7 +210,7 @@ struct SpacesStrip: View {
     @AppStorage("iconClick") var iconClick = "app"
     @AppStorage("dimOthers") var dimOthers = false
     @AppStorage("colRev") var colRev = 0
-    @AppStorage("dragSpaces") var dragOn = true
+    let dragOn = true   // dragging on the bar is always on
     @ObservedObject var drag = SpaceDragModel.shared
     @Namespace var ns
     var first = 0
@@ -274,9 +274,9 @@ struct SpacesStrip: View {
     /// The empty, dashed slot that opens between two apps while one is dragged over a display's bar slots.
     func dropSlot(h: CGFloat) -> some View {
         let r = RoundedRectangle(cornerRadius: 7, style: .continuous)
-        return r.fill(BarColor.space.color.opacity(0.35))
-            .overlay(r.strokeBorder(Color.white, style: StrokeStyle(lineWidth: 2, dash: [4, 3])))
-            .neon(BarColor.space.color, 1.1)
+        return r.fill(BarColor.space.color.opacity(0.55))
+            .overlay(r.strokeBorder(Color.white, style: StrokeStyle(lineWidth: 2.5, dash: [4, 3])))
+            .neon(BarColor.space.color, 1.6)
             .frame(width: max(14, drag.gap - 4), height: h)
             .frame(width: drag.gap, alignment: .center)
             .allowsHitTesting(false)
@@ -330,9 +330,9 @@ struct SpacesStrip: View {
                 // the desktop cell swells wide, fills bright and glows hard so it's obvious.
                 if drag.target == .desktop(g.id) {
                     let r = RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    r.fill(BarColor.space.color.opacity(0.3))
-                        .overlay(r.strokeBorder(Color.white, style: StrokeStyle(lineWidth: 2, dash: [4, 3])))
-                        .neon(BarColor.space.color, 1.1)
+                    r.fill(BarColor.space.color.opacity(0.5))
+                        .overlay(r.strokeBorder(Color.white, style: StrokeStyle(lineWidth: 2.5, dash: [4, 3])))
+                        .neon(BarColor.space.color, 1.6)
                         .transition(.scale(scale: 0.4).combined(with: .opacity))
                 }
             }
@@ -373,12 +373,15 @@ struct SpacesStrip: View {
             .background(glow(on, g.id))
             .contentShape(Rectangle())
             .hoverLift("app-\(s.id)", BarColor.space.color, radius: 6)
-            .dragFrame("\(state.displayID):app-\(s.id)")
             // Over a Space number the dragged app shrinks and turns see-through, so the number and its highlight stay readable.
             .scaleEffect(lifted ? (drag.overNumber ? 0.8 : 1.15) : 1)
             .opacity(lifted && drag.overNumber ? 0.8 : 1)
             .shadow(color: lifted ? BarColor.space.color.opacity(0.8) : .clear, radius: 8)
             .offset(lifted ? drag.offset : .zero)
+            // The cell's place is measured on a wrapper the drag offset does not move, so the icon's "natural" spot never
+            // depends on where it is being dragged (that feedback made it jitter and fly to the bar's edge).
+            .frame(width: Layout.iconCell(icon, apps: max(1, list.count)), height: h)
+            .dragFrame("\(state.displayID):app-\(s.id)")
         }
         .buttonStyle(PressStyle())
         .simultaneousGesture(

@@ -93,7 +93,7 @@ final class SpaceDragModel: ObservableObject {
         let rawP = p
         var o = o
         if let id = dragging, let cur = f("app-\(id)") {
-            let natural = cur.midX - offset.width          // where the icon sits with no drag offset
+            let natural = cur.midX                         // measured WITHOUT the drag offset, so no feedback loop
             o.width = (rawP.x - grab) - natural
         }
         offset = o
@@ -368,7 +368,8 @@ enum SpaceMover {
 // MARK: - Settings: the Dragging box on Spaces
 
 struct DragSpacesCard: View {
-    @AppStorage("dragSpaces") var on = true
+    /// Dragging apps on the bar is always on (a permanent feature), so there is nothing to switch.
+    let on = true
 
     var body: some View {
         Card {
@@ -382,7 +383,16 @@ struct DragSpacesCard: View {
                             .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
-                    Toggle("", isOn: $on).labelsHidden()
+                    VStack(alignment: .trailing, spacing: 2) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "checkmark.circle.fill").font(.system(size: 11, weight: .bold))
+                            Text("Always on").font(.system(size: 11, weight: .heavy))
+                        }
+                        .foregroundStyle(.white).padding(.horizontal, 9).frame(height: 24)
+                        .background(Capsule().fill(Color(red: 0.2, green: 0.78, blue: 0.35)))
+                        Text("Can't be turned off").font(.system(size: 9.5, weight: .semibold)).foregroundStyle(.secondary)
+                    }
+                    .help("Dragging apps between Spaces is a permanent feature. It stays on.")
                 }
                 VStack(spacing: 8) {
                     rule(true, "Drop it between two apps", "The others slide aside to make room, and it moves there, on this display or another one.") { betweenPicture }
