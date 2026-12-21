@@ -427,7 +427,7 @@ final class OptionDrag: ObservableObject {
             let first = view.slots(in: v, gap: Prefs.bool("viewGaps") ? WindowView.gap : 0)[0]
             return Snap(rect: first, title: view.title, id: view.rawValue, zone: zone.rawValue, display: s.id, vis: v, full: s.cg)
         }
-        guard let wl = WindowLayout.all.first(where: { $0.id == lay[i] }) else { return nil }
+        guard let wl = WindowLayout.find(lay[i]) else { return nil }
         return Snap(rect: CGRect(x: v.minX + v.width * wl.x, y: v.minY + v.height * wl.y, width: v.width * wl.w, height: v.height * wl.h).integral, title: wl.title, id: wl.id, zone: zone.rawValue, display: s.id, vis: v, full: s.cg)
     }
 
@@ -935,7 +935,7 @@ struct DotsView: View {
                 let lay = m.layouts[z.rawValue] ?? "none"
                 if isSpace || lay != "none" {
                     let on = m.active == z.rawValue && m.screen == screen
-                    let title = isSpace ? "New Space" : lay == "hide" ? "Hide" : lay == "minimize" ? "Minimize" : WindowView(rawValue: lay)?.title ?? WindowLayout.all.first { $0.id == lay }?.title ?? ""
+                    let title = isSpace ? "New Space" : lay == "hide" ? "Hide" : lay == "minimize" ? "Minimize" : WindowView(rawValue: lay)?.title ?? WindowLayout.find(lay)?.title ?? ""
                     let tint = isSpace ? Color(red: 0.25, green: 0.88, blue: 1.0) : accent
                     let d = DragZone.radius * 2
                     ZStack {
@@ -1004,7 +1004,7 @@ struct ZoneView: View {
                     .padding(.horizontal, 16).padding(.vertical, 9)
                     .background(Capsule().fill(Color.black.opacity(0.75)))
                     .overlay(Capsule().strokeBorder(accent, lineWidth: 1.5))
-            } else if let l = WindowLayout.all.first(where: { $0.id == m.id }) {
+            } else if let l = WindowLayout.find(m.id) {
                 HStack(spacing: 8) {
                     Image(nsImage: l.picture)
                     Text(l.title).font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
@@ -1060,6 +1060,8 @@ struct DragZonesCard: View {
     @AppStorage("zoneSelected") var selRaw = DragZone.topLeft.rawValue
     @AppStorage("colRev") var rev = 0
     @AppStorage("viewGaps") var gaps = true
+    @AppStorage("customLeftPct") var customLeft = 90
+    @AppStorage("customRightPct") var customRight = 90
     var sel: DragZone { DragZone(rawValue: selRaw) ?? .topLeft }
 
     func layout(_ z: DragZone) -> String { let _ = rev; if z == .top { return "space" }; return Prefs.d.string(forKey: "zone.\(z.rawValue)") ?? z.defaultLayout }
@@ -1098,7 +1100,7 @@ struct DragZonesCard: View {
                             Text("Drop at").foregroundStyle(.secondary)
                             Text(sel.title).fontWeight(.heavy).foregroundStyle(accent)
                             Text("→").foregroundStyle(.secondary)
-                            Text(sel == .top ? "New Space" : layout(sel) == "hide" ? "Hide the app" : layout(sel) == "minimize" ? "Minimize the window" : WindowView(rawValue: layout(sel))?.title ?? WindowLayout.all.first { $0.id == layout(sel) }?.title ?? "Nothing").fontWeight(.heavy)
+                            Text(sel == .top ? "New Space" : layout(sel) == "hide" ? "Hide the app" : layout(sel) == "minimize" ? "Minimize the window" : WindowView(rawValue: layout(sel))?.title ?? WindowLayout.find(layout(sel))?.title ?? "Nothing").fontWeight(.heavy)
                             if sel == .top { Image(systemName: "lock.fill").foregroundStyle(.secondary) }
                         }.font(.system(size: 12))
                         if sel == .top {
@@ -1111,7 +1113,21 @@ struct DragZonesCard: View {
                                 chip("hide", "Hide", nil)
                                 chip("minimize", "Minimize", nil)
                                 ForEach(WindowLayout.all) { l in chip(l.id, l.title, l) }
+                                if let l = WindowLayout.find("cleft") { chip(l.id, l.title, l) }
+                                if let l = WindowLayout.find("cright") { chip(l.id, l.title, l) }
                             }
+                            HStack(spacing: 8) {
+                                Text("Custom").font(.system(size: 12, weight: .bold))
+                                Text("Left").font(.system(size: 11)).foregroundStyle(.secondary)
+                                TextField("", value: $customLeft, format: .number).textFieldStyle(.roundedBorder).frame(width: 52)
+                                Text("%").font(.system(size: 11)).foregroundStyle(.secondary)
+                                Text("Right").font(.system(size: 11)).foregroundStyle(.secondary).padding(.leading, 6)
+                                TextField("", value: $customRight, format: .number).textFieldStyle(.roundedBorder).frame(width: 52)
+                                Text("%").font(.system(size: 11)).foregroundStyle(.secondary)
+                                Spacer(minLength: 0)
+                            }
+                            .onChange(of: customLeft) { _, v in let c = min(100, max(10, v)); if c != v { customLeft = c }; rev += 1 }
+                            .onChange(of: customRight) { _, v in let c = min(100, max(10, v)); if c != v { customRight = c }; rev += 1 }
                             category("Window views", "rectangle.split.3x1.fill", "Arranges the window you drop with your most recent other windows, straight away.")
                                 .padding(.top, 6)
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
@@ -1182,7 +1198,7 @@ struct DragZonesCard: View {
                         .padding(.horizontal, 12).padding(.vertical, 7)
                         .background(Capsule().fill(accent.opacity(0.35))).overlay(Capsule().strokeBorder(accent, lineWidth: 1.5))
                         .position(x: W / 2, y: area.midY)
-                } else if let l = WindowLayout.all.first(where: { $0.id == layout(sel) }) {
+                } else if let l = WindowLayout.find(layout(sel)) {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(accent.opacity(0.28)).overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(accent, lineWidth: 2))
                         .frame(width: area.width * l.w - 6, height: area.height * l.h - 6)
