@@ -71,7 +71,7 @@ final class SpaceDragModel: ObservableObject {
         return x
     }
     /// Extra width the number cell opens to while a dragged app hovers it ("Desktop view" drop spot).
-    static let desktopExtra: CGFloat = 40
+    static let desktopExtra: CGFloat = 56
     static func display(of t: SpaceDrop) -> String { switch t { case .desktop(let d): d; case .slot(let d, _): d } }
     /// True while the dragged app hovers a Space number.
     var overNumber: Bool { if case .desktop? = target { return true }; return false }

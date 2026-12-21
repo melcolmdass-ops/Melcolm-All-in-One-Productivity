@@ -277,8 +277,8 @@ struct SpacesStrip: View {
         return r.fill(BarColor.space.color.opacity(0.55))
             .overlay(r.strokeBorder(Color.white, style: StrokeStyle(lineWidth: 2.5, dash: [4, 3])))
             .neon(BarColor.space.color, 1.6)
-            .frame(width: max(14, drag.gap - 4), height: h)
-            .frame(width: drag.gap, alignment: .center)
+            .frame(width: max(20, drag.gap + 2), height: h * 1.2)
+            .frame(width: drag.gap, height: h, alignment: .center)
             .allowsHitTesting(false)
             .transition(.scale(scale: 0.5).combined(with: .opacity))
     }
@@ -316,6 +316,9 @@ struct SpacesStrip: View {
                     Text("\(g.number)").font(.system(size: icon * 0.72, weight: .heavy, design: .rounded))
                         .foregroundStyle(on || drag.target == .desktop(g.id) ? .white : BarColor.number.color.opacity(0.9))
                         .flash(.number)
+                        // Over a drop target the number sits ON the highlight: pure white with a dark edge so it always reads.
+                        .shadow(color: drag.target == .desktop(g.id) ? .black.opacity(0.85) : .clear, radius: 1.5, y: 0.5)
+                        .zIndex(2)
                 } else {
                     Circle().fill(on ? .white : BarColor.number.color).frame(width: 8, height: 8)
                 }
@@ -330,9 +333,11 @@ struct SpacesStrip: View {
                 // the desktop cell swells wide, fills bright and glows hard so it's obvious.
                 if drag.target == .desktop(g.id) {
                     let r = RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    r.fill(BarColor.space.color.opacity(0.5))
-                        .overlay(r.strokeBorder(Color.white, style: StrokeStyle(lineWidth: 2.5, dash: [4, 3])))
+                    // A deep blue box (not the number's colour) so the white number on top stands out; 20% taller than the cell.
+                    r.fill(Color(red: 0.04, green: 0.22, blue: 0.62).opacity(0.92))
+                        .overlay(r.strokeBorder(BarColor.space.color, style: StrokeStyle(lineWidth: 2.5, dash: [4, 3])))
                         .neon(BarColor.space.color, 1.6)
+                        .frame(height: h * 1.2)
                         .transition(.scale(scale: 0.4).combined(with: .opacity))
                 }
             }
@@ -374,8 +379,8 @@ struct SpacesStrip: View {
             .contentShape(Rectangle())
             .hoverLift("app-\(s.id)", BarColor.space.color, radius: 6)
             // Over a Space number the dragged app shrinks and turns see-through, so the number and its highlight stay readable.
-            .scaleEffect(lifted ? (drag.overNumber ? 0.8 : 1.15) : 1)
-            .opacity(lifted && drag.overNumber ? 0.8 : 1)
+            .scaleEffect(lifted ? (drag.overNumber ? 0.65 : 1.15) : 1)
+            .opacity(lifted && drag.overNumber ? 0.6 : 1)
             .shadow(color: lifted ? BarColor.space.color.opacity(0.8) : .clear, radius: 8)
             .offset(lifted ? drag.offset : .zero)
             // The cell's place is measured on a wrapper the drag offset does not move, so the icon's "natural" spot never
