@@ -35,18 +35,13 @@ final class SpaceDragModel: ObservableObject {
     var onHint: (CGDirectDisplayID, String?) -> Void = { _, _ in }
     private func hint(_ t: SpaceDrop?, _ m: SpacesModel) {
         guard let id = dragging else { onHint(bar, nil); return }
-        let name = SpaceMover.fullInfo(space: id).flatMap { NSRunningApplication(processIdentifier: $0.pid)?.localizedName } ?? "This app"
-        switch t {
-        case .desktop(let d)?:
-            guard let g = m.displays.first(where: { $0.id == d }) else { onHint(bar, nil); return }
-            onHint(bar, "Let go: \(name) leaves full screen onto Desktop \(g.number)")
-        case .slot(let d, let k)?:
-            guard let g = m.displays.first(where: { $0.id == d }) else { onHint(bar, nil); return }
-            onHint(bar, "Let go: \(name) goes into Desktop \(g.number)'s bar, spot \(k + 1)")
-        case nil:
-            onHint(bar, "Drop on a Desktop number, or between apps on the bar")
-        }
+        // ONE steady hint for the whole drag. Changing the text on every target change made the banner under the bar
+        // (and so the bar's window) resize in the middle of the drag, which shook everything the pointer was over.
+        // The bar itself now shows where the app will land.
+        _ = t
+        if lastHintDragging != id { lastHintDragging = id; onHint(bar, "Drop on a Desktop number, or between apps on the bar") }
     }
+    private var lastHintDragging: Int?
     func f(_ k: String) -> CGRect? { frames["\(bar):\(k)"] }
     func h(_ k: String) -> CGRect? { home["\(bar):\(k)"] }
 
@@ -151,6 +146,7 @@ final class SpaceDragModel: ObservableObject {
 
     func end(model m: SpacesModel) {
         NSCursor.pop()
+        lastHintDragging = nil
         onHint(bar, nil)
         droppedAt = Date()
         var move: (Int, SpaceDrop)?
