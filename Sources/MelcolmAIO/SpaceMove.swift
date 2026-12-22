@@ -95,10 +95,8 @@ final class SpaceDragModel: ObservableObject {
             o.width = (rawP.x - grab) - natural
         }
         offset = o
-        // The hint under the bar can widen the bar window, which shifts everything inside it;
-        // measure that shift from the first display box (boxes never slide) and undo it.
-        let k0 = m.displays.first.map { "box-\($0.id)" } ?? ""
-        let p = CGPoint(x: p.x - ((f(k0)?.minX ?? 0) - (h(k0)?.minX ?? 0)), y: p.y)
+        // (No correction here any more: the bar does not move during a drag, and the first box DOES slide when the strip
+        // next to the notch is right-aligned and a slot opens, so "undoing" its shift made the target flip back and forth.)
         var t: SpaceDrop?
         // Every display's box is a target on any bar. The number is the "display" spot; the rest of the box,
         // and a little room past its right edge (a display with no full-screen apps has almost no box
@@ -135,6 +133,9 @@ final class SpaceDragModel: ObservableObject {
                 t = .slot(g.id, k)
             }
         }
+        // Crossing the small gap between two boxes keeps the last spot instead of closing the slot and reopening it.
+        if t == nil, target != nil, let b = home.first(where: { $0.key.hasPrefix("\(bar):box-") })?.value,
+           p.y >= b.minY - 40, p.y <= b.maxY + 40 { t = target }
         if t != target { withAnimation(SpaceDragModel.live) { target = t }; hint(t, m) }   // the drop spot is picked at once; the bar then flows into place
     }
 

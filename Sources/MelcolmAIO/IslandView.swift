@@ -263,9 +263,6 @@ struct SpacesStrip: View {
                         .flash(.displayBox)
                 }
                 .dragFrame("\(state.displayID):box-\(g.id)")
-                // The whole bar grows a little while you drag, so the numbers and boxes are easier to see.
-                .scaleEffect(drag.dragging != nil ? 1.1 : 1, anchor: .top)
-                .animation(SpaceDragModel.live, value: drag.dragging)
                 .zIndex(g.spaces.contains { $0.id == drag.dragging } ? 2 : 0)
                 .help("Display \(g.number)")
             }
@@ -385,11 +382,6 @@ struct SpacesStrip: View {
             .scaleEffect(lifted ? (drag.overNumber ? 0.65 : 1.15) : 1)
             .opacity(lifted && drag.overNumber ? 0.6 : 1)
             .shadow(color: lifted ? BarColor.space.color.opacity(0.8) : .clear, radius: 8)
-            .offset(lifted ? drag.offset : .zero)
-            // The cell's place is measured on a wrapper the drag offset does not move, so the icon's "natural" spot never
-            // depends on where it is being dragged (that feedback made it jitter and fly to the bar's edge).
-            .frame(width: Layout.iconCell(icon, apps: max(1, list.count)), height: h)
-            .dragFrame("\(state.displayID):app-\(s.id)")
         }
         .buttonStyle(PressStyle())
         .simultaneousGesture(
@@ -401,6 +393,12 @@ struct SpacesStrip: View {
                 .onEnded { _ in drag.end(model: spaces) },
             including: canDrag ? .all : .subviews)
         .help(list.isEmpty ? "Full-screen app" : list.map(\.name).joined(separator: " + "))
+        // The drag offset is applied OUTSIDE the button: inside it, the button's press-shrink (0.92) scaled the offset too,
+        // so the icon trailed the pointer by 8% of the distance. The cell's place is measured on the fixed frame after it,
+        // which the offset never moves, so the icon's "natural" spot does not depend on where it is dragged.
+        .offset(lifted ? drag.offset : .zero)
+        .frame(width: Layout.iconCell(icon, apps: max(1, list.count)), height: h)
+        .dragFrame("\(state.displayID):app-\(s.id)")
     }
 }
 
