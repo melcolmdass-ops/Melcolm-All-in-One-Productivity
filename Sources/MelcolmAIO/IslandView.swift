@@ -240,16 +240,18 @@ struct SpacesStrip: View {
                         appCell(g, s, on: s.id == g.currentID, icon: icon, h: h - 2)
                             // A bright dashed slot shows exactly where the dragged app will land.
                             .overlay(alignment: .leading) {
-                                if let k = slotK, let j, j == k { dropSlot(h: h - 2).offset(x: -drag.gap) }
+                                if let k = slotK, let j, j == k { dropSlot(h: h - 2).offset(x: -drag.slotW) }
                             }
                             .overlay(alignment: .trailing) {
-                                if let k = slotK, let j, k == others.count, j == others.count - 1 { dropSlot(h: h - 2).offset(x: drag.gap) }
+                                if let k = slotK, let j, k == others.count, j == others.count - 1 { dropSlot(h: h - 2).offset(x: drag.slotW) }
                             }
                             .offset(x: drag.shift(s, in: g))
                             .zIndex(drag.dragging == s.id ? 2 : 0)
                             // Moving to another display: fade out at the pointer, grow into its new place.
                             .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.16)), removal: .identity))
                     }
+                    // A display with no apps yet: the wide drop slot opens right beside its number.
+                    if slotK != nil, others.isEmpty { dropSlot(h: h - 2) }
                 }
                 .padding(.horizontal, 8)
                 // The group really gets wider (or narrower) while you drag, so the displays next to it are pushed
@@ -277,8 +279,8 @@ struct SpacesStrip: View {
         return r.fill(BarColor.space.color.opacity(0.55))
             .overlay(r.strokeBorder(Color.white, style: StrokeStyle(lineWidth: 2.5, dash: [4, 3])))
             .neon(BarColor.space.color, 1.6)
-            .frame(width: max(20, drag.gap + 2), height: h * 1.2)
-            .frame(width: drag.gap, height: h, alignment: .center)
+            .frame(width: max(30, drag.slotW - 6), height: h * 1.4)
+            .frame(width: drag.slotW, height: h, alignment: .center)
             .allowsHitTesting(false)
             .transition(.scale(scale: 0.5).combined(with: .opacity))
     }
