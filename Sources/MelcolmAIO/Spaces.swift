@@ -69,7 +69,10 @@ final class SpacesModel: ObservableObject {
 
     /// Reads the spaces of the display the island sits on (the menu-bar screen).
     func refresh() {
-        if holding { return }
+        // While a bar drag is running nothing re-reads the Spaces: the 2-second timer and Space-change events ran a slow
+        // window-list scan on the main thread in the middle of the drag (a hitch every couple of seconds), and any new
+        // list would reshuffle the bar under the pointer. The bar is read again the moment the drag ends.
+        if holding || SpaceDragModel.shared.dragging != nil { return }
         lastRefresh = Date()   // a drag move is running; keep showing where it's going
         guard let raw = CGSCopyManagedDisplaySpaces(_CGSDefaultConnection())?.takeRetainedValue() as? [NSDictionary],
               !raw.isEmpty else { return }
