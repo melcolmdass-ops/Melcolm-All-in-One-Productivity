@@ -31,6 +31,14 @@ final class SpaceDragModel: ObservableObject {
 
     /// Each bar (one per display) keeps its own cell frames, keyed "<bar display id>:<key>".
     var bar: CGDirectDisplayID = 0
+    /// The bar window's left edge on screen. The hint can widen the window once at the start of a drag, which moves the
+    /// bar's contents in window coordinates; the shift is measured from the window itself (it never depends on the boxes).
+    var windowMinX: (CGDirectDisplayID) -> CGFloat = { _ in 0 }
+    private var homeMinX: CGFloat = 0
+    /// While true, displays with no apps keep their drop area open. `armed` turns hit-testing on once the bar has
+    /// opened them and the frames have been measured again (about 0.2s), so the spots match what is on screen.
+    var reserve = false
+    private var armed = true
     /// Shows (text) or clears (nil) a plain-words hint under the bar the drag is on.
     var onHint: (CGDirectDisplayID, String?) -> Void = { _, _ in }
     private func hint(_ t: SpaceDrop?, _ m: SpacesModel) {
@@ -49,10 +57,16 @@ final class SpaceDragModel: ObservableObject {
         guard dragging != id else { return }
         bar = b
         home = frames
+        homeMinX = windowMinX(b)
         grab = (start?.x).map { $0 - (home["\(b):app-\(id)"]?.midX ?? $0) } ?? 0
         source = m.displays.first { g in g.spaces.contains { $0.id == id } }?.id
         gap = (f("app-\(id)")?.width ?? 30) + 2
+        reserve = true; armed = false
         dragging = id
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { [weak self] in
+            guard let self, self.dragging == id else { return }
+            self.home = self.frames; self.homeMinX = self.windowMinX(b); self.armed = true
+        }
         NSCursor.closedHand.push()
         hint(nil, m)
     }
@@ -78,7 +92,10 @@ final class SpaceDragModel: ObservableObject {
         guard dragging != nil else { return 0 }
         var x: CGFloat = 0
         if g.id == source { x -= gap }
-        if case .slot(let d, _)? = target, d == g.id { x += slotW }
+        // Every display with no apps opens its drop area for the whole drag (nothing closes), not only when the pointer is on it.
+        let empty = !Layout.fullscreens(g).contains { $0.id != dragging }
+        if reserve && empty { x += slotW }
+        else if case .slot(let d, _)? = target, d == g.id { x += slotW }
         if case .desktop(let d)? = target, d == g.id { x += Self.desktopExtra }
         return x
     }
@@ -95,10 +112,10 @@ final class SpaceDragModel: ObservableObject {
             o.width = (rawP.x - grab) - natural
         }
         offset = o
-        // The hint under the bar can widen the bar window, which shifts everything inside it;
-        // measure that shift from the first display box (boxes never slide) and undo it.
-        let k0 = m.displays.first.map { "box-\($0.id)" } ?? ""
-        let p = CGPoint(x: p.x - ((f(k0)?.minX ?? 0) - (h(k0)?.minX ?? 0)), y: p.y)
+        guard armed else { return }
+        let p = CGPoint(x: p.x + windowMinX(bar) - homeMinX, y: p.y)
+        // (No correction here any more: the bar does not move during a drag, and the first box DOES slide when the strip
+        // next to the notch is right-aligned and a slot opens, so "undoing" its shift made the target flip back and forth.)
         var t: SpaceDrop?
         // Every display's box is a target on any bar. The number is the "display" spot; the rest of the box,
         // and a little room past its right edge (a display with no full-screen apps has almost no box
@@ -135,6 +152,12 @@ final class SpaceDragModel: ObservableObject {
                 t = .slot(g.id, k)
             }
         }
+        // Crossing the small gap between two boxes keeps the last spot instead of closing the slot and reopening it.
+        let boxes = m.displays.compactMap { h("box-\($0.id)") }
+        if t == nil, target != nil,
+           let lo = boxes.map(\.minX).min(), let hi = boxes.map(\.maxX).max(), let b = boxes.first,
+           p.x >= lo - slotW, p.x <= hi + slotW,
+           p.y >= b.minY - 40, p.y <= b.maxY + 40 { t = target }
         if t != target { withAnimation(SpaceDragModel.live) { target = t }; hint(t, m) }   // the drop spot is picked at once; the bar then flows into place
     }
 
@@ -146,6 +169,7 @@ final class SpaceDragModel: ObservableObject {
 
     func end(model m: SpacesModel) {
         NSCursor.pop()
+        reserve = false; armed = true
         lastHintDragging = nil
         onHint(bar, nil)
         droppedAt = Date()

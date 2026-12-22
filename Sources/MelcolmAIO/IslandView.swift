@@ -251,7 +251,7 @@ struct SpacesStrip: View {
                             .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.16)), removal: .identity))
                     }
                     // A display with no apps yet: the wide drop slot opens right beside its number.
-                    if slotK != nil, others.isEmpty { dropSlot(h: h - 2) }
+                    if drag.dragging != nil, others.isEmpty { dropSlot(h: h - 2, active: slotK != nil) }
                 }
                 .padding(.horizontal, 8)
                 // The group really gets wider (or narrower) while you drag, so the displays next to it are pushed
@@ -263,9 +263,6 @@ struct SpacesStrip: View {
                         .flash(.displayBox)
                 }
                 .dragFrame("\(state.displayID):box-\(g.id)")
-                // The whole bar grows a little while you drag, so the numbers and boxes are easier to see.
-                .scaleEffect(drag.dragging != nil ? 1.1 : 1, anchor: .top)
-                .animation(SpaceDragModel.live, value: drag.dragging)
                 .zIndex(g.spaces.contains { $0.id == drag.dragging } ? 2 : 0)
                 .help("Display \(g.number)")
             }
@@ -274,12 +271,12 @@ struct SpacesStrip: View {
     }
 
     /// The empty, dashed slot that opens between two apps while one is dragged over a display's bar slots.
-    func dropSlot(h: CGFloat) -> some View {
+    func dropSlot(h: CGFloat, active: Bool = true) -> some View {
         let r = RoundedRectangle(cornerRadius: 7, style: .continuous)
         // Calm, not glaring: a soft fill and a thin dashed outline. It is wide and tall enough to hit, without shouting.
-        return r.fill(BarColor.space.color.opacity(0.26))
-            .overlay(r.strokeBorder(Color.white.opacity(0.9), style: StrokeStyle(lineWidth: 1.6, dash: [4, 3])))
-            .neon(BarColor.space.color, 0.7)
+        return r.fill(BarColor.space.color.opacity(active ? 0.26 : 0.1))
+            .overlay(r.strokeBorder(Color.white.opacity(active ? 0.9 : 0.45), style: StrokeStyle(lineWidth: 1.6, dash: [4, 3])))
+            .neon(BarColor.space.color, active ? 0.7 : 0.2)
             .frame(width: max(30, drag.slotW - 6), height: h * 1.2)
             .frame(width: drag.slotW, height: h, alignment: .center)
             .allowsHitTesting(false)
@@ -385,11 +382,6 @@ struct SpacesStrip: View {
             .scaleEffect(lifted ? (drag.overNumber ? 0.65 : 1.15) : 1)
             .opacity(lifted && drag.overNumber ? 0.6 : 1)
             .shadow(color: lifted ? BarColor.space.color.opacity(0.8) : .clear, radius: 8)
-            .offset(lifted ? drag.offset : .zero)
-            // The cell's place is measured on a wrapper the drag offset does not move, so the icon's "natural" spot never
-            // depends on where it is being dragged (that feedback made it jitter and fly to the bar's edge).
-            .frame(width: Layout.iconCell(icon, apps: max(1, list.count)), height: h)
-            .dragFrame("\(state.displayID):app-\(s.id)")
         }
         .buttonStyle(PressStyle())
         .simultaneousGesture(
@@ -401,6 +393,12 @@ struct SpacesStrip: View {
                 .onEnded { _ in drag.end(model: spaces) },
             including: canDrag ? .all : .subviews)
         .help(list.isEmpty ? "Full-screen app" : list.map(\.name).joined(separator: " + "))
+        // The drag offset is applied OUTSIDE the button: inside it, the button's press-shrink (0.92) scaled the offset too,
+        // so the icon trailed the pointer by 8% of the distance. The cell's place is measured on the fixed frame after it,
+        // which the offset never moves, so the icon's "natural" spot does not depend on where it is dragged.
+        .offset(lifted ? drag.offset : .zero)
+        .frame(width: Layout.iconCell(icon, apps: max(1, list.count)), height: h)
+        .dragFrame("\(state.displayID):app-\(s.id)")
     }
 }
 

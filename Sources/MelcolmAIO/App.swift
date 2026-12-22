@@ -101,6 +101,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let i = self?.islands.first(where: { $0.screenID == screen }) ?? self?.islands.first else { return }
             i.peek(.init(text: "\(name) → new Space", icon: "plus.rectangle.on.rectangle"), for: 2.2)
         }
+        SpaceDragModel.shared.windowMinX = { [weak self] s in
+            self?.islands.first(where: { $0.screenID == s })?.panel?.frame.minX ?? 0
+        }
         SpaceDragModel.shared.onHint = { [weak self] screen, text in
             guard let i = self?.islands.first(where: { $0.screenID == screen }) ?? self?.islands.first else { return }
             if let text {
