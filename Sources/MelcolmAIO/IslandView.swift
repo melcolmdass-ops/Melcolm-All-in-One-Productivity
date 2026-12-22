@@ -251,7 +251,7 @@ struct SpacesStrip: View {
                             .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.16)), removal: .identity))
                     }
                     // A display with no apps yet: the wide drop slot opens right beside its number.
-                    if slotK != nil, others.isEmpty { dropSlot(h: h - 2) }
+                    if drag.dragging != nil, others.isEmpty { dropSlot(h: h - 2, active: slotK != nil) }
                 }
                 .padding(.horizontal, 8)
                 // The group really gets wider (or narrower) while you drag, so the displays next to it are pushed
@@ -271,12 +271,12 @@ struct SpacesStrip: View {
     }
 
     /// The empty, dashed slot that opens between two apps while one is dragged over a display's bar slots.
-    func dropSlot(h: CGFloat) -> some View {
+    func dropSlot(h: CGFloat, active: Bool = true) -> some View {
         let r = RoundedRectangle(cornerRadius: 7, style: .continuous)
         // Calm, not glaring: a soft fill and a thin dashed outline. It is wide and tall enough to hit, without shouting.
-        return r.fill(BarColor.space.color.opacity(0.26))
-            .overlay(r.strokeBorder(Color.white.opacity(0.9), style: StrokeStyle(lineWidth: 1.6, dash: [4, 3])))
-            .neon(BarColor.space.color, 0.7)
+        return r.fill(BarColor.space.color.opacity(active ? 0.26 : 0.1))
+            .overlay(r.strokeBorder(Color.white.opacity(active ? 0.9 : 0.45), style: StrokeStyle(lineWidth: 1.6, dash: [4, 3])))
+            .neon(BarColor.space.color, active ? 0.7 : 0.2)
             .frame(width: max(30, drag.slotW - 6), height: h * 1.2)
             .frame(width: drag.slotW, height: h, alignment: .center)
             .allowsHitTesting(false)
