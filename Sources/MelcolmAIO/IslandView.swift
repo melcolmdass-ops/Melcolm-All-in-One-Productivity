@@ -277,7 +277,7 @@ struct SpacesStrip: View {
         return r.fill(BarColor.space.color.opacity(active ? 0.26 : 0.1))
             .overlay(r.strokeBorder(Color.white.opacity(active ? 0.9 : 0.45), style: StrokeStyle(lineWidth: 1.6, dash: [4, 3])))
             .neon(BarColor.space.color, active ? 0.7 : 0.2)
-            .frame(width: max(30, drag.slotW - 6), height: h * 1.2)
+            .frame(width: max(30, drag.slotW - 8), height: h)   // exactly the cell height: stays INSIDE the group's own outline
             .frame(width: drag.slotW, height: h, alignment: .center)
             .allowsHitTesting(false)
             .transition(.scale(scale: 0.85).combined(with: .opacity))
@@ -333,11 +333,11 @@ struct SpacesStrip: View {
                 // the desktop cell swells wide, fills bright and glows hard so it's obvious.
                 if drag.target == .desktop(g.id) {
                     let r = RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    // A deep blue box (not the number's colour) so the white number on top stands out; 20% taller than the cell.
+                    // A deep blue box (not the number's colour) so the white number on top stands out.
                     r.fill(Color(red: 0.04, green: 0.22, blue: 0.62).opacity(0.92))
                         .overlay(r.strokeBorder(BarColor.space.color, style: StrokeStyle(lineWidth: 2.5, dash: [4, 3])))
                         .neon(BarColor.space.color, 1.0)
-                        .frame(height: h * 1.2)
+                        .frame(height: h)   // same height as the cell, so it never pokes outside the group's outline
                         .transition(.opacity)
                 }
             }
