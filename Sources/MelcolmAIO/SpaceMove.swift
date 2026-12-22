@@ -140,7 +140,7 @@ final class SpaceDragModel: ObservableObject {
                 t = .slot(g.id, k)
             }
         }
-        if t != target { withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) { target = t }; hint(t, m) }
+        if t != target { withAnimation(.easeOut(duration: 0.08)) { target = t }   // near-instant: the drop spot follows the pointer, no slow spring; hint(t, m) }
     }
 
     /// One spring for the whole drop: the bar takes its new order and the dragged app glides
