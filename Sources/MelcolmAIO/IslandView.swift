@@ -265,7 +265,7 @@ struct SpacesStrip: View {
                 .dragFrame("\(state.displayID):box-\(g.id)")
                 // The whole bar grows a little while you drag, so the numbers and boxes are easier to see.
                 .scaleEffect(drag.dragging != nil ? 1.1 : 1, anchor: .top)
-                .animation(.spring(response: 0.25, dampingFraction: 0.8), value: drag.dragging)
+                .animation(.easeOut(duration: 0.1), value: drag.dragging)
                 .zIndex(g.spaces.contains { $0.id == drag.dragging } ? 2 : 0)
                 .help("Display \(g.number)")
             }
@@ -276,13 +276,14 @@ struct SpacesStrip: View {
     /// The empty, dashed slot that opens between two apps while one is dragged over a display's bar slots.
     func dropSlot(h: CGFloat) -> some View {
         let r = RoundedRectangle(cornerRadius: 7, style: .continuous)
-        return r.fill(BarColor.space.color.opacity(0.55))
-            .overlay(r.strokeBorder(Color.white, style: StrokeStyle(lineWidth: 2.5, dash: [4, 3])))
-            .neon(BarColor.space.color, 1.6)
-            .frame(width: max(30, drag.slotW - 6), height: h * 1.4)
+        // Calm, not glaring: a soft fill and a thin dashed outline. It is wide and tall enough to hit, without shouting.
+        return r.fill(BarColor.space.color.opacity(0.26))
+            .overlay(r.strokeBorder(Color.white.opacity(0.9), style: StrokeStyle(lineWidth: 1.6, dash: [4, 3])))
+            .neon(BarColor.space.color, 0.7)
+            .frame(width: max(30, drag.slotW - 6), height: h * 1.2)
             .frame(width: drag.slotW, height: h, alignment: .center)
             .allowsHitTesting(false)
-            .transition(.scale(scale: 0.5).combined(with: .opacity))
+            .transition(.opacity)
     }
 
     /// "Desktop 2: Safari, Notes" so every Space says what is on it.
@@ -325,7 +326,7 @@ struct SpacesStrip: View {
                     Circle().fill(on ? .white : BarColor.number.color).frame(width: 8, height: 8)
                 }
             }
-            .scaleEffect(drag.target == .desktop(g.id) ? 1.3 : drag.dragging != nil ? 1.2 : 1)
+            .scaleEffect(drag.target == .desktop(g.id) ? 1.15 : drag.dragging != nil ? 1.1 : 1)
             // Hovering a dragged app over the number opens the cell wide (neighbours move over), so the
             // "Desktop view" drop spot is big and clear.
             .frame(width: Layout.numberCell(icon) + (drag.target == .desktop(g.id) ? SpaceDragModel.desktopExtra : 0), height: h)
@@ -338,12 +339,12 @@ struct SpacesStrip: View {
                     // A deep blue box (not the number's colour) so the white number on top stands out; 20% taller than the cell.
                     r.fill(Color(red: 0.04, green: 0.22, blue: 0.62).opacity(0.92))
                         .overlay(r.strokeBorder(BarColor.space.color, style: StrokeStyle(lineWidth: 2.5, dash: [4, 3])))
-                        .neon(BarColor.space.color, 1.6)
+                        .neon(BarColor.space.color, 1.0)
                         .frame(height: h * 1.2)
-                        .transition(.scale(scale: 0.4).combined(with: .opacity))
+                        .transition(.opacity)
                 }
             }
-            .animation(.spring(response: 0.26, dampingFraction: 0.62), value: drag.target)
+            .animation(.easeOut(duration: 0.08), value: drag.target)
             .contentShape(Rectangle())
             .hoverLift("num-\(g.id)", BarColor.number.color, radius: 6)
             .dragFrame("\(state.displayID):num-\(g.id)")
