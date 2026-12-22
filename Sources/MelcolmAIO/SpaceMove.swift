@@ -23,6 +23,9 @@ final class SpaceDragModel: ObservableObject {
     var home: [String: CGRect] = [:]         // where everything sat when the drag began (cells slide, these don't)
     var source: String?                      // the display the app is dragged from
     var gap: CGFloat = 0                     // room the dragged app takes up
+    /// The drop slot opens wider than the app itself, so it is easy to see and to hit.
+    static let slotExtra: CGFloat = 34
+    var slotW: CGFloat { gap + Self.slotExtra }
     var grab: CGFloat = 0                    // where on the icon you grabbed it: pointer x minus the icon's centre x
     var droppedAt = Date.distantPast         // a drop isn't also a click
 
@@ -67,7 +70,7 @@ final class SpaceDragModel: ObservableObject {
         // Close the hole the dragged app left behind.
         if g.id == source, let a = fulls.firstIndex(where: { $0.id == id }), let b = fulls.firstIndex(of: s), b > a { x -= gap }
         // Open a hole where it will land.
-        if case .slot(let d, let k)? = target, d == g.id, let j = fulls.filter({ $0.id != id }).firstIndex(of: s), j >= k { x += gap }
+        if case .slot(let d, let k)? = target, d == g.id, let j = fulls.filter({ $0.id != id }).firstIndex(of: s), j >= k { x += slotW }
         return x
     }
     /// Extra width the number cell opens to while a dragged app hovers it ("Desktop view" drop spot).
@@ -80,7 +83,7 @@ final class SpaceDragModel: ObservableObject {
         guard dragging != nil else { return 0 }
         var x: CGFloat = 0
         if g.id == source { x -= gap }
-        if case .slot(let d, _)? = target, d == g.id { x += gap }
+        if case .slot(let d, _)? = target, d == g.id { x += slotW }
         if case .desktop(let d)? = target, d == g.id { x += Self.desktopExtra }
         return x
     }
@@ -108,7 +111,8 @@ final class SpaceDragModel: ObservableObject {
         var best: (g: DisplayGroup, d: CGFloat)?
         for g in m.displays {
             guard let box = h("box-\(g.id)"), p.y >= box.minY - 40, p.y <= box.maxY + 40 else { continue }
-            let right = box.maxX + (Layout.fullscreens(g).filter { $0.id != dragging }.isEmpty ? 22 : 10)
+            // A display with no full-screen apps has only its number: give it a wide spot beside the number to drop into.
+            let right = box.maxX + (Layout.fullscreens(g).filter { $0.id != dragging }.isEmpty ? 70 : 12)
             guard p.x >= box.minX - 6, p.x <= right else { continue }
             let d = abs(p.x - box.midX)
             if best == nil || d < best!.d { best = (g, d) }
