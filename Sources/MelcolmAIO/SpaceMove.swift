@@ -31,6 +31,10 @@ final class SpaceDragModel: ObservableObject {
 
     /// Each bar (one per display) keeps its own cell frames, keyed "<bar display id>:<key>".
     var bar: CGDirectDisplayID = 0
+    /// The bar window's left edge on screen. The hint can widen the window once at the start of a drag, which moves the
+    /// bar's contents in window coordinates; the shift is measured from the window itself (it never depends on the boxes).
+    var windowMinX: (CGDirectDisplayID) -> CGFloat = { _ in 0 }
+    private var homeMinX: CGFloat = 0
     /// Shows (text) or clears (nil) a plain-words hint under the bar the drag is on.
     var onHint: (CGDirectDisplayID, String?) -> Void = { _, _ in }
     private func hint(_ t: SpaceDrop?, _ m: SpacesModel) {
@@ -49,6 +53,7 @@ final class SpaceDragModel: ObservableObject {
         guard dragging != id else { return }
         bar = b
         home = frames
+        homeMinX = windowMinX(b)
         grab = (start?.x).map { $0 - (home["\(b):app-\(id)"]?.midX ?? $0) } ?? 0
         source = m.displays.first { g in g.spaces.contains { $0.id == id } }?.id
         gap = (f("app-\(id)")?.width ?? 30) + 2
@@ -95,6 +100,7 @@ final class SpaceDragModel: ObservableObject {
             o.width = (rawP.x - grab) - natural
         }
         offset = o
+        let p = CGPoint(x: p.x + windowMinX(bar) - homeMinX, y: p.y)
         // (No correction here any more: the bar does not move during a drag, and the first box DOES slide when the strip
         // next to the notch is right-aligned and a slot opens, so "undoing" its shift made the target flip back and forth.)
         var t: SpaceDrop?
@@ -134,7 +140,10 @@ final class SpaceDragModel: ObservableObject {
             }
         }
         // Crossing the small gap between two boxes keeps the last spot instead of closing the slot and reopening it.
-        if t == nil, target != nil, let b = home.first(where: { $0.key.hasPrefix("\(bar):box-") })?.value,
+        let boxes = m.displays.compactMap { h("box-\($0.id)") }
+        if t == nil, target != nil,
+           let lo = boxes.map(\.minX).min(), let hi = boxes.map(\.maxX).max(), let b = boxes.first,
+           p.x >= lo - slotW, p.x <= hi + slotW,
            p.y >= b.minY - 40, p.y <= b.maxY + 40 { t = target }
         if t != target { withAnimation(SpaceDragModel.live) { target = t }; hint(t, m) }   // the drop spot is picked at once; the bar then flows into place
     }
