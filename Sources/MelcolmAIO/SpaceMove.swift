@@ -140,12 +140,14 @@ final class SpaceDragModel: ObservableObject {
                 t = .slot(g.id, k)
             }
         }
-        if t != target { withAnimation(.easeOut(duration: 0.08)) { target = t }; hint(t, m) }   // near-instant: the drop spot follows the pointer, no slow spring
+        if t != target { withAnimation(SpaceDragModel.live) { target = t }; hint(t, m) }   // the drop spot is picked at once; the bar then flows into place
     }
 
     /// One spring for the whole drop: the bar takes its new order and the dragged app glides
     /// from the pointer into its place in the same motion.
     static let drop = Animation.spring(response: 0.42, dampingFraction: 0.86)
+    /// While dragging: neighbours slide apart and close up like the Dock, quick enough to feel attached to the pointer.
+    static let live = Animation.interactiveSpring(response: 0.2, dampingFraction: 0.78, blendDuration: 0.12)
 
     func end(model m: SpacesModel) {
         NSCursor.pop()

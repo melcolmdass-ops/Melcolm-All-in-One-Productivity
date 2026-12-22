@@ -265,7 +265,7 @@ struct SpacesStrip: View {
                 .dragFrame("\(state.displayID):box-\(g.id)")
                 // The whole bar grows a little while you drag, so the numbers and boxes are easier to see.
                 .scaleEffect(drag.dragging != nil ? 1.1 : 1, anchor: .top)
-                .animation(.easeOut(duration: 0.1), value: drag.dragging)
+                .animation(SpaceDragModel.live, value: drag.dragging)
                 .zIndex(g.spaces.contains { $0.id == drag.dragging } ? 2 : 0)
                 .help("Display \(g.number)")
             }
@@ -283,7 +283,7 @@ struct SpacesStrip: View {
             .frame(width: max(30, drag.slotW - 6), height: h * 1.2)
             .frame(width: drag.slotW, height: h, alignment: .center)
             .allowsHitTesting(false)
-            .transition(.opacity)
+            .transition(.scale(scale: 0.85).combined(with: .opacity))
     }
 
     /// "Desktop 2: Safari, Notes" so every Space says what is on it.
@@ -344,7 +344,7 @@ struct SpacesStrip: View {
                         .transition(.opacity)
                 }
             }
-            .animation(.easeOut(duration: 0.08), value: drag.target)
+            .animation(SpaceDragModel.live, value: drag.target)
             .contentShape(Rectangle())
             .hoverLift("num-\(g.id)", BarColor.number.color, radius: 6)
             .dragFrame("\(state.displayID):num-\(g.id)")
