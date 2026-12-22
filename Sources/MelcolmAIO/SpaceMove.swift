@@ -165,7 +165,7 @@ final class SpaceDragModel: ObservableObject {
     /// from the pointer into its place in the same motion.
     static let drop = Animation.spring(response: 0.42, dampingFraction: 0.86)
     /// While dragging: neighbours slide apart and close up like the Dock, quick enough to feel attached to the pointer.
-    static let live = Animation.interactiveSpring(response: 0.2, dampingFraction: 0.78, blendDuration: 0.12)
+    static let live = Animation.interactiveSpring(response: 0.26, dampingFraction: 0.9, blendDuration: 0.1)   // settles without wobble
 
     func end(model m: SpacesModel) {
         NSCursor.pop()
