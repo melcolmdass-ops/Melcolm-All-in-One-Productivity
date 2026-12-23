@@ -280,7 +280,7 @@ struct SpacesStrip: View {
             .frame(width: max(30, drag.slotW - 8), height: h)   // exactly the cell height: stays INSIDE the group's own outline
             .frame(width: drag.slotW, height: h, alignment: .center)
             .allowsHitTesting(false)
-            .transition(.scale(scale: 0.85).combined(with: .opacity))
+            .transition(.opacity.animation(.easeOut(duration: 0.1)))
     }
 
     /// "Desktop 2: Safari, Notes" so every Space says what is on it.

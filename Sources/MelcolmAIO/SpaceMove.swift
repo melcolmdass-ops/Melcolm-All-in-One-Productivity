@@ -63,7 +63,7 @@ final class SpaceDragModel: ObservableObject {
         gap = (f("app-\(id)")?.width ?? 30) + 2
         reserve = true; armed = false
         dragging = id
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
             guard let self, self.dragging == id else { return }
             self.home = self.frames; self.homeMinX = self.windowMinX(b); self.armed = true
         }
@@ -133,11 +133,12 @@ final class SpaceDragModel: ObservableObject {
             // Only the number itself (not the box around it) means "leave full screen onto this desktop".
             // Sticky edges (hysteresis): the pointer has to cross a boundary by a few points before the spot changes,
             // so hovering right on a line never makes the highlight and the dragged icon blink between two spots.
-            let sticky: CGFloat = 9
+            let sticky: CGFloat = 6
             var desktopEdge: CGFloat = .infinity
             if let n = h("num-\(g.id)") { desktopEdge = n.maxX + 1 }
             var edge = desktopEdge
             if target == .desktop(g.id) { edge += sticky }
+            else if let n = h("num-\(g.id)"), n.minX <= box.minX + 40 { edge += 14 }   // the first (Desktop 1) number is easier to reach: it gets a wider hit zone
             else if let cur = target, Self.display(of: cur) == g.id { edge -= sticky }
             if desktopEdge.isFinite, p.x >= box.minX - 6, p.x <= edge { t = .desktop(g.id) }
             else {
@@ -163,9 +164,9 @@ final class SpaceDragModel: ObservableObject {
 
     /// One spring for the whole drop: the bar takes its new order and the dragged app glides
     /// from the pointer into its place in the same motion.
-    static let drop = Animation.spring(response: 0.42, dampingFraction: 0.86)
+    static let drop = Animation.spring(response: 0.26, dampingFraction: 0.88)
     /// While dragging: neighbours slide apart and close up like the Dock, quick enough to feel attached to the pointer.
-    static let live = Animation.interactiveSpring(response: 0.26, dampingFraction: 0.9, blendDuration: 0.1)   // settles without wobble
+    static let live = Animation.interactiveSpring(response: 0.14, dampingFraction: 0.86, blendDuration: 0.06)   // settles without wobble
 
     func end(model m: SpacesModel) {
         NSCursor.pop()
